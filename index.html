@@ -1,0 +1,2241 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ContasZap PDF — Contas WhatsApp &amp; Relatório A4</title>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <style>
+        @page { size: A4; margin: 8mm; }
+        @media print {
+            * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            thead { display: table-header-group; }
+            .bank-group-block > div:first-child,
+            .date-group-block > div:first-child { break-after: avoid; }
+            .no-print {
+                display: none !important;
+            }
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            #page-manage,
+            #bottom-summary-bar,
+            #confirm-modal,
+            #toast-container {
+                display: none !important;
+            }
+            #page-pdf {
+                display: block !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                max-width: none !important;
+            }
+            .pdf-controls-panel {
+                display: none !important;
+            }
+            #folha-a4 {
+                box-shadow: none !important;
+                border: none !important;
+                border-radius: 0 !important;
+                padding: 10mm 12mm !important;
+                margin: 0 !important;
+                width: 100% !important;
+                max-width: none !important;
+            }
+            .bank-group-block,
+            .date-group-block {
+                break-inside: auto;
+                page-break-inside: auto;
+            }
+            tr {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen pb-28 antialiased selection:bg-emerald-200 selection:text-emerald-950">
+    <!-- Container de Notificações Toast -->
+    <div id="toast-container" class="no-print fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- Modal de Confirmação -->
+    <div id="confirm-modal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-slate-200">
+            <h3 id="confirm-modal-title" class="text-lg font-extrabold text-slate-900">Confirmar ação</h3>
+            <p id="confirm-modal-message" class="text-sm text-slate-600 mt-2 leading-relaxed"></p>
+            <div class="mt-6 flex items-center justify-end gap-3">
+                <button type="button" id="confirm-modal-cancel" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+                    Cancelar
+                </button>
+                <button type="button" id="confirm-modal-ok" class="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 transition">
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cabeçalho Principal -->
+    <header class="no-print bg-emerald-700 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto px-4 pt-3.5 pb-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0 border border-white/20">
+                    <svg class="w-6 h-6 text-emerald-100" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-none">ContasZap PDF</h1>
+                        <span class="text-[11px] font-bold uppercase tracking-wider bg-emerald-900/60 text-emerald-100 px-2 py-0.5 rounded-full border border-emerald-400/30">
+                            Brasil • Caixa • Bradesco
+                        </span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-emerald-100 mt-1">
+                        Cadastre contas do WhatsApp, filtre bancos e datas e gere seu relatório A4 para pagamento.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Botões de Backup / Dados -->
+            <div class="flex items-center gap-2 self-end sm:self-center">
+                <button type="button" id="export-json-btn" title="Exportar backup em JSON" class="text-xs font-bold bg-emerald-800/80 hover:bg-emerald-900 text-emerald-50 px-3 py-2 rounded-xl border border-emerald-500/40 transition flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span>Backup</span>
+                </button>
+                <label title="Importar backup JSON" class="cursor-pointer text-xs font-bold bg-emerald-800/80 hover:bg-emerald-900 text-emerald-50 px-3 py-2 rounded-xl border border-emerald-500/40 transition flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                    </svg>
+                    <span>Importar</span>
+                    <input type="file" id="import-json-input" accept="application/json,.json" class="hidden" />
+                </label>
+            </div>
+        </div>
+
+        <!-- Barra de Navegação entre Páginas / Abas -->
+        <nav class="bg-emerald-800/70 border-t border-emerald-600/50">
+            <div class="max-w-5xl mx-auto px-4 py-2 grid grid-cols-2 gap-2">
+                <button type="button" id="tab-btn-manage" class="py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-sm bg-white text-emerald-900">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span>1. Cadastrar Contas</span>
+                </button>
+                <button type="button" id="tab-btn-pdf" class="py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition text-emerald-100 hover:bg-emerald-700/70">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                    </svg>
+                    <span>2. Gerar PDF e Selecionar</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- ABA 1: CADASTRAR CONTAS -->
+    <main id="page-manage" class="max-w-5xl mx-auto px-4 pt-5 space-y-6">
+        <!-- Extrator Rápido de Mensagem Colada do WhatsApp -->
+        <section class="bg-emerald-50/90 rounded-2xl shadow-sm border border-emerald-200 p-4 sm:p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2.5">
+                <div>
+                    <h2 class="text-sm sm:text-base font-extrabold text-emerald-950 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                        Colar Mensagem do WhatsApp (Preenchimento Automático)
+                    </h2>
+                    <p class="text-xs text-emerald-800 mt-0.5">
+                        Cole o texto enviado no WhatsApp para tentar preencher banco, variação/operação, agência, valor e conta automaticamente.
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" id="clear-wa-btn" class="text-xs font-bold text-slate-600 hover:text-slate-900 bg-white border border-slate-300 px-3 py-1.5 rounded-lg transition">
+                        Limpar Texto
+                    </button>
+                    <button type="button" id="parse-wa-btn" class="text-xs font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 rounded-lg shadow-sm transition">
+                        Preencher Campos
+                    </button>
+                </div>
+            </div>
+            <textarea id="whatsapp-raw-input" rows="2" placeholder="Ex.: João Silva - Banco do Brasil Ag 1234-5 Conta 55667-8 Var 51 - R$ 1.250,00" class="w-full rounded-xl border border-emerald-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        </section>
+
+        <!-- Formulário de Cadastro / Edição -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+                <div>
+                    <h2 id="form-title" class="text-lg font-extrabold text-slate-900">Nova Conta Recebida no WhatsApp</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Campos com * são obrigatórios. Tudo fica salvo neste navegador.</p>
+                </div>
+                <span id="edit-badge" class="hidden text-xs font-extrabold uppercase bg-amber-100 text-amber-900 px-3 py-1 rounded-full border border-amber-300">
+                    Editando Conta
+                </span>
+            </div>
+
+            <form id="account-form" class="space-y-4" novalidate>
+                <input type="hidden" id="editing-id" value="" />
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="whatsapp-name" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
+                            Nome no WhatsApp *
+                        </label>
+                        <input type="text" id="whatsapp-name" required placeholder="Ex.: Maria Souza (WhatsApp)" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
+                    </div>
+
+                    <div>
+                        <label for="account-number" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
+                            Titular / Número da Conta *
+                        </label>
+                        <input type="text" id="account-number" required placeholder="Ex.: Maria das Graças • Ag 0451 / CC 98765-4" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
+                    </div>
+                </div>
+
+                <!-- Banco + Atalhos Prioritários (BB, Caixa, Bradesco, Outro) -->
+                <div class="space-y-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="sm:col-span-2">
+                            <label for="bank-name" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
+                                Banco *
+                            </label>
+                            <input type="text" id="bank-name" required list="bank-suggestions" placeholder="Ex.: Banco do Brasil, Caixa ou Bradesco" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
+                            <datalist id="bank-suggestions">
+                                <option value="Banco do Brasil"></option>
+                                <option value="Caixa"></option>
+                                <option value="Bradesco"></option>
+                                <option value="Nubank"></option>
+                                <option value="Itaú"></option>
+                                <option value="Santander"></option>
+                                <option value="Inter"></option>
+                                <option value="Sicoob"></option>
+                                <option value="Sicredi"></option>
+                            </datalist>
+                        </div>
+
+                        <div>
+                            <label for="agency-number" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
+                                Agência (Opcional)
+                            </label>
+                            <input type="text" id="agency-number" placeholder="Ex.: 1234-5" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                        <button type="button" data-bank="Banco do Brasil" class="quick-bank-btn text-xs font-extrabold px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 shadow-sm transition">
+                            Banco do Brasil
+                        </button>
+                        <button type="button" data-bank="Caixa" class="quick-bank-btn text-xs font-extrabold px-3.5 py-2 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-950 border border-blue-300 shadow-sm transition">
+                            Caixa
+                        </button>
+                        <button type="button" data-bank="Bradesco" class="quick-bank-btn text-xs font-extrabold px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-950 border border-rose-300 shadow-sm transition">
+                            Bradesco
+                        </button>
+                        <button type="button" data-bank="" id="quick-bank-other-btn" class="quick-bank-btn text-xs font-bold px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition">
+                            Outro / Manual
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Variação / Operação, Valor e Data -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
+                    <div id="variation-box" class="rounded-xl p-2.5 -m-2.5 sm:m-0 sm:p-0 border border-transparent transition">
+                        <label for="account-variation" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
+                            Variação / Operação
+                        </label>
+                        <input type="text" id="account-variation" placeholder="Ex.: Var. 51, Op. 013, CC" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
+                        <div id="variation-shortcuts" class="flex flex-wrap gap-1.5 mt-2">
+                            <button type="button" data-var="Var. 51" class="quick-var-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 transition">
+                                Var. 51 (BB Poupança)
+                            </button>
+                            <button type="button" data-var="Var. 01" class="quick-var-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 transition">
+                                Var. 01 (BB Corrente)
+                            </button>
+                            <button type="button" data-var="Op. 013" class="quick-var-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-950 border border-blue-300 transition">
+                                Op. 013 (Caixa)
+                            </button>
+                            <button type="button" data-var="Op. 001" class="quick-var-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-950 border border-blue-300 transition">
+                                Op. 001 (Caixa)
+                            </button>
+                            <button type="button" data-var="Op. 1288" class="quick-var-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-950 border border-blue-300 transition">
+                                Op. 1288 (Caixa)
+                            </button>
+                            <button type="button" data-var="CC" class="quick-var-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-950 border border-rose-300 transition">
+                                CC (Bradesco)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="amount-input" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
+                            Valor (R$) *
+                        </label>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-extrabold text-slate-500">R$</span>
+                            <input type="text" id="amount-input" inputmode="numeric" required placeholder="0,00" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white pl-10 pr-3.5 py-2.5 text-sm font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="payment-date" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
+                            Data *
+                        </label>
+                        <input type="date" id="payment-date" required class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
+                    </div>
+                </div>
+
+                <!-- Observação curta opcional -->
+                <div>
+                    <label for="account-note" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
+                        Observação / Referência (Opcional)
+                    </label>
+                    <input type="text" id="account-note" placeholder="Ex.: Frete, mercadoria, vale, pagamento urgente..." class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
+                </div>
+
+                <!-- Botões de Ação do Formulário -->
+                <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <button type="submit" id="submit-account-btn" class="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm px-6 py-3 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                            </svg>
+                            <span id="submit-btn-label">Salvar Conta</span>
+                        </button>
+                        <button type="button" id="cancel-edit-btn" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm px-4 py-3 rounded-xl transition">
+                            Cancelar Edição
+                        </button>
+                    </div>
+
+                    <button type="button" id="go-to-pdf-from-form-btn" class="bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm px-5 py-3 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                        <span>Ir para Gerar PDF e Selecionar</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                        </svg>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Lista Simples de Contas Cadastradas na Aba 1 -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+                <div>
+                    <h2 class="text-lg font-extrabold text-slate-900">Contas Salvas Recentemente</h2>
+                    <p id="recent-counter-label" class="text-xs text-slate-500 mt-0.5">0 contas cadastradas</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="clear-all-accounts-btn" class="text-xs font-bold text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1.5 rounded-lg transition">
+                        Limpar Tudo
+                    </button>
+                </div>
+            </div>
+
+            <div id="recent-accounts-list" class="space-y-2.5"></div>
+        </section>
+    </main>
+
+    <!-- ABA 2: GERAR PDF E SELECIONAR -->
+    <main id="page-pdf" class="hidden max-w-5xl mx-auto px-4 pt-5 space-y-6">
+        <div class="pdf-controls-panel space-y-6">
+            <!-- Painel de Filtros e Seleção de Bancos para Impressão -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-slate-900">Filtrar e Selecionar Bancos / Contas para o PDF</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            Escolha quais bancos deseja imprimir, ajuste as datas e marque/desmarque as contas que vão para a folha A4.
+                        </p>
+                    </div>
+                    <span id="pdf-filtered-counter" class="text-xs font-extrabold bg-emerald-50 text-emerald-900 border border-emerald-200 px-3 py-1.5 rounded-full self-start sm:self-auto">
+                        0 exibidas • 0 marcadas
+                    </span>
+                </div>
+
+                <!-- Seleção Múltipla dos Bancos que Deseja Imprimir -->
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div>
+                            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                                Bancos Selecionados para Impressão / PDF
+                            </h3>
+                            <p class="text-[11px] text-slate-500 mt-0.5">
+                                Marque ou desmarque um banco inteiro para incluir ou tirar suas contas da impressão.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" id="select-all-banks-print-btn" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 transition">
+                                Todos os Bancos
+                            </button>
+                            <button type="button" id="clear-all-banks-print-btn" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition">
+                                Limpar Bancos
+                            </button>
+                            <button type="button" id="check-filtered-banks-btn" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 transition">
+                                Marcar Filtrados p/ Imprimir
+                            </button>
+                            <button type="button" id="uncheck-filtered-banks-btn" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 transition">
+                                Desmarcar Filtrados
+                            </button>
+                        </div>
+                    </div>
+                    <div id="bank-print-selection-chips" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <!-- Filtros por Banco (Select), Datas e Busca -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div>
+                        <label for="filter-bank" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1">
+                            Filtrar Lista por Banco
+                        </label>
+                        <select id="filter-bank" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="__ALL__">Todos os Bancos</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="filter-date-start" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1">
+                            Data Inicial
+                        </label>
+                        <input type="date" id="filter-date-start" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                    </div>
+
+                    <div>
+                        <label for="filter-date-end" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1">
+                            Data Final
+                        </label>
+                        <input type="date" id="filter-date-end" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                    </div>
+
+                    <div>
+                        <label for="filter-search" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1">
+                            Buscar (Nome / Conta / Var.)
+                        </label>
+                        <input type="text" id="filter-search" placeholder="Ex.: Maria, 51, 013, 9876..." class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                    </div>
+                </div>
+
+                <!-- Atalhos de Data e Seleção em Massa -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" id="preset-today-btn" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition">
+                            Hoje
+                        </button>
+                        <button type="button" id="preset-yesterday-btn" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition">
+                            Ontem
+                        </button>
+                        <button type="button" id="preset-7days-btn" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition">
+                            Últimos 7 Dias
+                        </button>
+                        <button type="button" id="clear-filters-btn" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 transition">
+                            Limpar Filtros
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" id="select-filtered-btn" class="text-xs font-extrabold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition">
+                            Marcar Filtrados
+                        </button>
+                        <button type="button" id="deselect-filtered-btn" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 transition">
+                            Desmarcar Filtrados
+                        </button>
+                        <button type="button" id="invert-filtered-btn" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition">
+                            Inverter Seleção
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Lista Interativa de Seleção -->
+                <div id="pdf-selectable-list" class="space-y-2.5 pt-2 border-t border-slate-100"></div>
+            </section>
+
+            <!-- Configurações do Relatório A4 e Ações de Exportação -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-5">
+                <div class="pb-3 border-b border-slate-100">
+                    <h2 class="text-lg font-extrabold text-slate-900">Configurações da Folha A4 (PDF / Impressão)</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        Personalize o cabeçalho, a organização e o destaque visual antes de imprimir ou salvar em PDF.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div>
+                        <label for="pdf-report-title" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1">
+                            Título do Relatório
+                        </label>
+                        <input type="text" id="pdf-report-title" value="Relatório de Contas para Pagamento" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                    </div>
+
+                    <div>
+                        <label for="pdf-responsible-name" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1">
+                            Destinatário / Responsável
+                        </label>
+                        <input type="text" id="pdf-responsible-name" value="Loretica — Pagamentos" placeholder="Ex.: Loretica" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                    </div>
+
+                    <div>
+                        <label for="pdf-layout-mode" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1">
+                            Agrupar / Ordenar Por
+                        </label>
+                        <select id="pdf-layout-mode" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="bank_date">Banco (com Subtotais por Data)</option>
+                            <option value="bank_value_desc">Banco (Maior Valor Primeiro)</option>
+                            <option value="date_bank">Data (Agrupado por Data)</option>
+                            <option value="value_desc">Lista Única: Maior Valor Primeiro</option>
+                            <option value="value_asc">Lista Única: Menor Valor Primeiro</option>
+                            <option value="name_asc">Lista Única: Nome (A–Z)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="pdf-footer-note" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1">
+                            Observação no Topo / Nota
+                        </label>
+                        <input type="text" id="pdf-footer-note" placeholder="Ex.: Conferir variação antes de transferir" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                    </div>
+                </div>
+
+                <!-- Checkboxes de Estilo da Impressão -->
+                <div class="flex flex-wrap gap-3 pt-1">
+                    <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-xs font-extrabold text-amber-950 cursor-pointer select-none">
+                        <input type="checkbox" id="pdf-opt-big-account" checked class="rounded text-emerald-600 focus:ring-emerald-500" />
+                        <span>Nome e Conta em Destaque Grande</span>
+                    </label>
+
+                    <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold text-slate-800 cursor-pointer select-none">
+                        <input type="checkbox" id="pdf-opt-variation" checked class="rounded text-emerald-600 focus:ring-emerald-500" />
+                        <span>Exibir Variação / Operação</span>
+                    </label>
+
+                    <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold text-slate-800 cursor-pointer select-none">
+                        <input type="checkbox" id="pdf-opt-checkboxes" checked class="rounded text-emerald-600 focus:ring-emerald-500" />
+                        <span>Quadradinhos [ ] de Conferência</span>
+                    </label>
+
+                    <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold text-slate-800 cursor-pointer select-none">
+                        <input type="checkbox" id="pdf-opt-compact" class="rounded text-emerald-600 focus:ring-emerald-500" />
+                        <span>Modo Compacto (Mais Linhas por Página)</span>
+                    </label>
+                </div>
+
+                <!-- Botões Principais de Gerar PDF / Imprimir e Copiar WhatsApp -->
+                <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                    <button type="button" id="pdf-print-btn" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm py-3.5 px-6 rounded-xl shadow-md flex items-center justify-center gap-2 transition">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                        </svg>
+                        <span>Gerar PDF / Imprimir Folha A4</span>
+                    </button>
+
+                    <button type="button" id="pdf-copy-whatsapp-btn" class="bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm py-3.5 px-5 rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
+                        <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                        </svg>
+                        <span>Copiar Resumo WhatsApp</span>
+                    </button>
+                </div>
+            </section>
+        </div>
+
+        <!-- Pré-visualização da Folha A4 (Também usada diretamente na impressão/PDF) -->
+        <section aria-label="Pré-visualização da Folha A4">
+            <div class="pdf-controls-panel flex items-center justify-between mb-2.5 px-1">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-600">
+                    Pré-visualização da Folha A4
+                </span>
+                <span class="text-xs text-slate-500">
+                    Na janela de impressão, escolha <strong>Salvar como PDF</strong> ou sua impressora.
+                </span>
+            </div>
+
+            <article id="folha-a4" class="bg-white rounded-2xl shadow-lg border border-slate-200 p-6 sm:p-9 text-slate-900"></article>
+        </section>
+    </main>
+
+    <!-- Barra Inferior Fixa com Resumo de Selecionadas -->
+    <footer id="bottom-summary-bar" class="no-print fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-lg">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span id="selected-count-badge" class="text-xs font-extrabold bg-emerald-100 text-emerald-900 px-2.5 py-0.5 rounded-full">
+                        0 selecionadas
+                    </span>
+                    <span id="selected-banks-summary" class="hidden sm:inline text-xs font-semibold text-slate-500 truncate max-w-xs"></span>
+                </div>
+                <div class="text-lg sm:text-xl font-black text-slate-900 tracking-tight mt-0.5">
+                    Total: <span id="selected-total-amount" class="text-emerald-700">R$ 0,00</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button type="button" id="bottom-action-btn" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm px-4 sm:px-5 py-3 rounded-xl shadow transition flex items-center gap-2">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                    </svg>
+                    <span id="bottom-action-label">Ir para Página do PDF</span>
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        (function () {
+            'use strict';
+
+            const STORAGE_KEY = 'contaszap_pdf_accounts_v2';
+            const PRINT_BANKS_KEY = 'contaszap_pdf_print_banks_v1';
+
+            let accounts = [];
+            let selectedPrintBanks = new Set();
+            let activeTab = 'manage';
+
+            // Elementos da UI
+            const toastContainer = document.getElementById('toast-container');
+            const confirmModal = document.getElementById('confirm-modal');
+            const confirmModalTitle = document.getElementById('confirm-modal-title');
+            const confirmModalMessage = document.getElementById('confirm-modal-message');
+            const confirmModalCancel = document.getElementById('confirm-modal-cancel');
+            const confirmModalOk = document.getElementById('confirm-modal-ok');
+
+            const tabBtnManage = document.getElementById('tab-btn-manage');
+            const tabBtnPdf = document.getElementById('tab-btn-pdf');
+            const pageManage = document.getElementById('page-manage');
+            const pagePdf = document.getElementById('page-pdf');
+
+            const whatsappRawInput = document.getElementById('whatsapp-raw-input');
+            const parseWaBtn = document.getElementById('parse-wa-btn');
+            const clearWaBtn = document.getElementById('clear-wa-btn');
+
+            const accountForm = document.getElementById('account-form');
+            const editingIdInput = document.getElementById('editing-id');
+            const formTitle = document.getElementById('form-title');
+            const editBadge = document.getElementById('edit-badge');
+            const whatsappNameInput = document.getElementById('whatsapp-name');
+            const accountNumberInput = document.getElementById('account-number');
+            const bankNameInput = document.getElementById('bank-name');
+            const agencyNumberInput = document.getElementById('agency-number');
+            const variationBox = document.getElementById('variation-box');
+            const accountVariationInput = document.getElementById('account-variation');
+            const amountInput = document.getElementById('amount-input');
+            const paymentDateInput = document.getElementById('payment-date');
+            const accountNoteInput = document.getElementById('account-note');
+            const submitBtnLabel = document.getElementById('submit-btn-label');
+            const cancelEditBtn = document.getElementById('cancel-edit-btn');
+            const goToPdfFromFormBtn = document.getElementById('go-to-pdf-from-form-btn');
+
+            const recentCounterLabel = document.getElementById('recent-counter-label');
+            const recentAccountsList = document.getElementById('recent-accounts-list');
+            const clearAllAccountsBtn = document.getElementById('clear-all-accounts-btn');
+
+            const bankPrintSelectionChips = document.getElementById('bank-print-selection-chips');
+            const selectAllBanksPrintBtn = document.getElementById('select-all-banks-print-btn');
+            const clearAllBanksPrintBtn = document.getElementById('clear-all-banks-print-btn');
+            const checkFilteredBanksBtn = document.getElementById('check-filtered-banks-btn');
+            const uncheckFilteredBanksBtn = document.getElementById('uncheck-filtered-banks-btn');
+
+            const filterBankSelect = document.getElementById('filter-bank');
+            const filterDateStartInput = document.getElementById('filter-date-start');
+            const filterDateEndInput = document.getElementById('filter-date-end');
+            const filterSearchInput = document.getElementById('filter-search');
+            const pdfFilteredCounter = document.getElementById('pdf-filtered-counter');
+            const pdfSelectableList = document.getElementById('pdf-selectable-list');
+
+            const presetTodayBtn = document.getElementById('preset-today-btn');
+            const presetYesterdayBtn = document.getElementById('preset-yesterday-btn');
+            const preset7daysBtn = document.getElementById('preset-7days-btn');
+            const clearFiltersBtn = document.getElementById('clear-filters-btn');
+            const selectFilteredBtn = document.getElementById('select-filtered-btn');
+            const deselectFilteredBtn = document.getElementById('deselect-filtered-btn');
+            const invertFilteredBtn = document.getElementById('invert-filtered-btn');
+
+            const pdfReportTitleInput = document.getElementById('pdf-report-title');
+            const pdfResponsibleNameInput = document.getElementById('pdf-responsible-name');
+            const pdfLayoutModeSelect = document.getElementById('pdf-layout-mode');
+            const pdfFooterNoteInput = document.getElementById('pdf-footer-note');
+            const pdfOptBigAccount = document.getElementById('pdf-opt-big-account');
+            const pdfOptVariation = document.getElementById('pdf-opt-variation');
+            const pdfOptCheckboxes = document.getElementById('pdf-opt-checkboxes');
+            const pdfOptCompact = document.getElementById('pdf-opt-compact');
+            const pdfPrintBtn = document.getElementById('pdf-print-btn');
+            const pdfCopyWhatsappBtn = document.getElementById('pdf-copy-whatsapp-btn');
+            const folhaA4 = document.getElementById('folha-a4');
+
+            const selectedCountBadge = document.getElementById('selected-count-badge');
+            const selectedBanksSummary = document.getElementById('selected-banks-summary');
+            const selectedTotalAmount = document.getElementById('selected-total-amount');
+            const bottomActionBtn = document.getElementById('bottom-action-btn');
+            const bottomActionLabel = document.getElementById('bottom-action-label');
+
+            const exportJsonBtn = document.getElementById('export-json-btn');
+            const importJsonInput = document.getElementById('import-json-input');
+
+            // Utilitários de data e formatação
+            function getTodayISO() {
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = String(now.getMonth() + 1).padStart(2, '0');
+                const day = String(now.getDate()).padStart(2, '0');
+                return year + '-' + month + '-' + day;
+            }
+
+            function getOffsetDateISO(offsetDays) {
+                const d = new Date();
+                d.setDate(d.getDate() + offsetDays);
+                const year = d.getFullYear();
+                const month = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return year + '-' + month + '-' + day;
+            }
+
+            function formatDateBR(isoDate) {
+                if (!isoDate || typeof isoDate !== 'string') return 'Sem data';
+                const parts = isoDate.split('-');
+                if (parts.length !== 3) return isoDate;
+                return parts[2] + '/' + parts[1] + '/' + parts[0];
+            }
+
+            function formatCurrencyBRL(value) {
+                const num = Number(value) || 0;
+                return num.toLocaleString('pt-BR', {
+                    style: 'currency',
+                    currency: 'BRL'
+                });
+            }
+
+            function formatMaskFromCents(cents) {
+                const safeCents = Math.max(0, Math.round(Number(cents) || 0));
+                const reais = Math.floor(safeCents / 100);
+                const centavos = String(safeCents % 100).padStart(2, '0');
+                const reaisFormatted = reais.toLocaleString('pt-BR');
+                return reaisFormatted + ',' + centavos;
+            }
+
+            function parseAmountInputToNumber(maskedStr) {
+                if (!maskedStr) return 0;
+                const digits = String(maskedStr).replace(/\D/g, '');
+                if (!digits) return 0;
+                return Number(digits) / 100;
+            }
+
+            function escapeHtml(str) {
+                if (!str) return '';
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function foldText(str) {
+                return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+            }
+
+            function canonicalOtherBank(name) {
+                const f = foldText(name).replace(/^banco /, '');
+                const known = { nubank: 'Nubank', itau: 'Itaú', santander: 'Santander', inter: 'Inter', sicoob: 'Sicoob', sicredi: 'Sicredi' };
+                return known[f] || name;
+            }
+
+            function findDuplicate(c) {
+                const cents = Math.round((Number(c.amount) || 0) * 100);
+                return accounts.find(function (a) {
+                    return a.id !== c.id && a.date === c.date &&
+                        Math.round((Number(a.amount) || 0) * 100) === cents &&
+                        normalizeBankName(a.bankName) === normalizeBankName(c.bankName) &&
+                        foldText(a.accountNumber) === foldText(c.accountNumber);
+                });
+            }
+
+            function normalizeBankName(rawBank) {
+                const trimmed = (rawBank || '').trim().replace(/\s+/g, ' ');
+                if (!trimmed) return 'Banco não informado';
+                const lower = trimmed.toLowerCase();
+                if (lower === 'bb' || lower === 'b. do brasil' || lower === 'banco do brasil' || lower.includes('banco do brasil')) {
+                    return 'Banco do Brasil';
+                }
+                if (lower === 'cef' || lower === 'caixa' || lower === 'caixa econômica' || lower === 'caixa economica' || lower.includes('caixa econômica') || lower.includes('caixa economica')) {
+                    return 'Caixa';
+                }
+                if (lower === 'bradesco' || lower.includes('bradesco')) {
+                    return 'Bradesco';
+                }
+                return canonicalOtherBank(trimmed);
+            }
+
+            function bankPriorityRank(bankName) {
+                const norm = normalizeBankName(bankName).toLowerCase();
+                if (norm === 'banco do brasil') return 1;
+                if (norm === 'caixa') return 2;
+                if (norm === 'bradesco') return 3;
+                return 4;
+            }
+
+            function compareBanksPriority(a, b) {
+                const ra = bankPriorityRank(a);
+                const rb = bankPriorityRank(b);
+                if (ra !== rb) return ra - rb;
+                return String(a).localeCompare(String(b), 'pt-BR');
+            }
+
+            function generateId() {
+                return 'acc_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+            }
+
+            // Notificação Toast
+            function showToast(message, type) {
+                if (!toastContainer) return;
+                const toast = document.createElement('div');
+                const isError = type === 'error';
+                const isWarning = type === 'warning';
+
+                let classes = 'bg-emerald-900 text-white border-emerald-700';
+                if (isError) classes = 'bg-rose-700 text-white border-rose-500';
+                else if (isWarning) classes = 'bg-amber-600 text-white border-amber-400';
+
+                toast.className = 'pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-bold flex items-center justify-between gap-3 transition ' + classes;
+                toast.innerHTML = '<span>' + escapeHtml(message) + '</span>';
+
+                toastContainer.appendChild(toast);
+
+                setTimeout(function () {
+                    toast.style.opacity = '0';
+                    toast.style.transform = 'translateY(-6px)';
+                    toast.style.transition = 'all 0.25s ease';
+                    setTimeout(function () {
+                        if (toast.parentNode) toast.parentNode.removeChild(toast);
+                    }, 260);
+                }, 2800);
+            }
+
+            // Modal de confirmação customizado (sem window.confirm)
+            let pendingConfirmAction = null;
+
+            function openConfirmModal(title, message, onConfirm) {
+                confirmModalTitle.textContent = title;
+                confirmModalMessage.textContent = message;
+                pendingConfirmAction = onConfirm;
+                confirmModal.classList.remove('hidden');
+            }
+
+            function closeConfirmModal() {
+                confirmModal.classList.add('hidden');
+                pendingConfirmAction = null;
+            }
+
+            confirmModalCancel.addEventListener('click', closeConfirmModal);
+            confirmModalOk.addEventListener('click', function () {
+                const fn = pendingConfirmAction;
+                closeConfirmModal();
+                if (typeof fn === 'function') fn();
+            });
+            confirmModal.addEventListener('click', function (e) {
+                if (e.target === confirmModal) closeConfirmModal();
+            });
+
+            // Dados iniciais apenas se não existir histórico salvo
+            function getSeedAccounts() {
+                const today = getTodayISO();
+                return [
+                    {
+                        id: generateId(),
+                        whatsappName: 'Carlos Henrique (WhatsApp)',
+                        accountNumber: 'Carlos Henrique • Ag 1420-9 / CC 44821-0',
+                        bankName: 'Banco do Brasil',
+                        agency: '1420-9',
+                        variation: 'Var. 51',
+                        amount: 850.00,
+                        date: today,
+                        note: 'Poupança BB',
+                        selected: true
+                    },
+                    {
+                        id: generateId(),
+                        whatsappName: 'Ana Paula (WhatsApp)',
+                        accountNumber: 'Ana Paula Silva • Ag 0892 / Conta 0019283-4',
+                        bankName: 'Caixa',
+                        agency: '0892',
+                        variation: 'Op. 013',
+                        amount: 420.50,
+                        date: today,
+                        note: 'Operação 013',
+                        selected: true
+                    },
+                    {
+                        id: generateId(),
+                        whatsappName: 'Mercado São José (WhatsApp)',
+                        accountNumber: 'Mercado São José LTDA • Ag 2310 / CC 0105432-1',
+                        bankName: 'Bradesco',
+                        agency: '2310',
+                        variation: 'CC',
+                        amount: 1390.00,
+                        date: today,
+                        note: 'Pagamento do dia',
+                        selected: true
+                    }
+                ];
+            }
+
+            function loadFromStorage() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (raw === null) {
+                        accounts = [];
+                        saveToStorage();
+                    } else {
+                        const parsed = JSON.parse(raw);
+                        if (Array.isArray(parsed)) {
+                            accounts = parsed.map(function (item) {
+                                return {
+                                    id: item.id || generateId(),
+                                    whatsappName: String(item.whatsappName || '').trim(),
+                                    accountNumber: String(item.accountNumber || '').trim(),
+                                    bankName: normalizeBankName(item.bankName || ''),
+                                    agency: String(item.agency || '').trim(),
+                                    variation: String(item.variation || '').trim(),
+                                    amount: Number(item.amount) || 0,
+                                    date: String(item.date || getTodayISO()).trim(),
+                                    note: String(item.note || '').trim(),
+                                    selected: Boolean(item.selected)
+                                };
+                            });
+                        } else {
+                            accounts = [];
+                        }
+                    }
+
+                    const rawPrintBanks = localStorage.getItem(PRINT_BANKS_KEY);
+                    if (rawPrintBanks) {
+                        const parsedBanks = JSON.parse(rawPrintBanks);
+                        if (Array.isArray(parsedBanks)) {
+                            selectedPrintBanks = new Set(parsedBanks.map(normalizeBankName));
+                        }
+                    }
+                    syncPrintBanksWithAccounts(true);
+                } catch (err) {
+                    console.error('Erro ao carregar dados:', err);
+                    accounts = [];
+                    selectedPrintBanks = new Set();
+                    showToast('Não foi possível ler os dados salvos.', 'error');
+                }
+            }
+
+            function saveToStorage() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(accounts));
+                    localStorage.setItem(PRINT_BANKS_KEY, JSON.stringify(Array.from(selectedPrintBanks)));
+                } catch (err) {
+                    console.error('Erro ao salvar no localStorage:', err);
+                    showToast('Erro ao salvar dados no navegador.', 'error');
+                }
+            }
+
+            function syncPrintBanksWithAccounts(addNewBanksAutomatically) {
+                const currentBanks = new Set(accounts.map(function (a) {
+                    return normalizeBankName(a.bankName);
+                }));
+
+                // Remove bancos que não existem mais
+                Array.from(selectedPrintBanks).forEach(function (b) {
+                    if (!currentBanks.has(b)) {
+                        selectedPrintBanks.delete(b);
+                    }
+                });
+
+                // Se nunca houve seleção manual ou se estamos adicionando novos bancos
+                if (addNewBanksAutomatically) {
+                    const hadStoredBanks = Boolean(localStorage.getItem(PRINT_BANKS_KEY));
+                    if (!hadStoredBanks || selectedPrintBanks.size === 0) {
+                        currentBanks.forEach(function (b) {
+                            selectedPrintBanks.add(b);
+                        });
+                    }
+                }
+            }
+
+            // Destaque visual da Variação / Operação conforme o banco
+            function updateVariationHighlight() {
+                const val = (bankNameInput.value || '').toLowerCase();
+                const isBB = val.includes('brasil') || val === 'bb';
+                const isCaixa = val.includes('caixa') || val === 'cef';
+                const isBradesco = val.includes('bradesco');
+
+                variationBox.classList.remove(
+                    'bg-amber-50/90', 'border-amber-300', 'ring-1', 'ring-amber-300',
+                    'bg-blue-50/90', 'border-blue-300', 'ring-blue-300',
+                    'bg-rose-50/90', 'border-rose-300', 'ring-rose-300'
+                );
+
+                if (isBB) {
+                    variationBox.classList.add('bg-amber-50/90', 'border-amber-300', 'ring-1', 'ring-amber-300');
+                } else if (isCaixa) {
+                    variationBox.classList.add('bg-blue-50/90', 'border-blue-300', 'ring-1', 'ring-blue-300');
+                } else if (isBradesco) {
+                    variationBox.classList.add('bg-rose-50/90', 'border-rose-300', 'ring-1', 'ring-rose-300');
+                }
+            }
+
+            // Alternar entre Aba 1 e Aba 2
+            function switchTab(tabName) {
+                activeTab = tabName;
+                if (tabName === 'manage') {
+                    pageManage.classList.remove('hidden');
+                    pagePdf.classList.add('hidden');
+
+                    tabBtnManage.className = 'py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-sm bg-white text-emerald-900';
+                    tabBtnPdf.className = 'py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition text-emerald-100 hover:bg-emerald-700/70';
+
+                    bottomActionLabel.textContent = 'Ir para Página do PDF';
+                    renderRecentAccounts();
+                } else {
+                    pageManage.classList.add('hidden');
+                    pagePdf.classList.remove('hidden');
+
+                    tabBtnPdf.className = 'py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-sm bg-white text-emerald-900';
+                    tabBtnManage.className = 'py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition text-emerald-100 hover:bg-emerald-700/70';
+
+                    bottomActionLabel.textContent = 'Gerar PDF / Imprimir';
+                    renderPdfWorkspace();
+                }
+                updateBottomSummary();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+
+            // Filtros da Aba 2
+            function getFilteredAccounts() {
+                const bankFilter = filterBankSelect.value;
+                const startDate = filterDateStartInput.value;
+                const endDate = filterDateEndInput.value;
+                const search = foldText(filterSearchInput.value || '');
+
+                return accounts.filter(function (acc) {
+                    const normBank = normalizeBankName(acc.bankName);
+                    if (bankFilter !== '__ALL__' && normBank !== bankFilter) {
+                        return false;
+                    }
+                    if (startDate && acc.date < startDate) {
+                        return false;
+                    }
+                    if (endDate && acc.date > endDate) {
+                        return false;
+                    }
+                    if (search) {
+                        const haystack = [
+                            acc.whatsappName,
+                            acc.accountNumber,
+                            acc.bankName,
+                            acc.agency,
+                            acc.variation,
+                            acc.note,
+                            formatCurrencyBRL(acc.amount),
+                            (Number(acc.amount) || 0).toFixed(2).replace('.', ',')
+                        ].map(foldText).join(' ');
+                        if (!haystack.includes(search)) {
+                            return false;
+                        }
+                    }
+                    return true;
+                });
+            }
+
+            // Contas efetivamente incluídas na impressão / PDF (marcadas + banco selecionado para impressão)
+            function getPrintableAccounts() {
+                return accounts.filter(function (acc) {
+                    const normBank = normalizeBankName(acc.bankName);
+                    return Boolean(acc.selected) && selectedPrintBanks.has(normBank);
+                });
+            }
+
+            // Renderização da lista recente na Aba 1
+            function renderRecentAccounts() {
+                recentCounterLabel.textContent = accounts.length + (accounts.length === 1 ? ' conta cadastrada' : ' contas cadastradas');
+
+                if (accounts.length === 0) {
+                    recentAccountsList.innerHTML =
+                        '<div class="text-center py-8 px-4 rounded-xl border border-dashed border-slate-300 bg-slate-50">' +
+                        '<p class="text-sm font-bold text-slate-700">Nenhuma conta cadastrada ainda.</p>' +
+                        '<p class="text-xs text-slate-500 mt-1">Preencha o formulário acima para salvar sua primeira conta do WhatsApp.</p>' +
+                        '</div>';
+                    return;
+                }
+
+                const sorted = accounts.slice().sort(function (a, b) {
+                    if (b.date !== a.date) return b.date.localeCompare(a.date);
+                    return String(b.id).localeCompare(String(a.id));
+                });
+
+                recentAccountsList.innerHTML = sorted.map(function (acc) {
+                    const normBank = normalizeBankName(acc.bankName);
+                    const varBadge = acc.variation
+                        ? '<span class="inline-flex items-center text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-amber-100 text-amber-950 border border-amber-300">' + escapeHtml(acc.variation) + '</span>'
+                        : '';
+                    const agencyText = acc.agency ? ' • Ag. ' + escapeHtml(acc.agency) : '';
+                    const noteText = acc.note ? '<p class="text-xs text-slate-500 mt-1">Obs.: ' + escapeHtml(acc.note) + '</p>' : '';
+
+                    return (
+                        '<div class="p-3.5 rounded-xl border border-slate-200 hover:border-emerald-300 bg-slate-50/40 hover:bg-white transition flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">' +
+                        '<div class="min-w-0 flex-1">' +
+                        '<div class="flex items-center gap-2 flex-wrap">' +
+                        '<span class="text-sm font-extrabold text-slate-900">' + escapeHtml(acc.whatsappName) + '</span>' +
+                        '<span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900">' + escapeHtml(normBank) + '</span>' +
+                        varBadge +
+                        '<span class="text-xs font-semibold text-slate-500">' + escapeHtml(formatDateBR(acc.date)) + '</span>' +
+                        '</div>' +
+                        '<p class="text-xs sm:text-sm font-bold text-slate-700 mt-1 break-words">' + escapeHtml(acc.accountNumber) + agencyText + '</p>' +
+                        noteText +
+                        '</div>' +
+                        '<div class="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/70">' +
+                        '<span class="text-base font-black text-emerald-700">' + escapeHtml(formatCurrencyBRL(acc.amount)) + '</span>' +
+                        '<div class="flex items-center gap-1.5">' +
+                        '<button type="button" data-action="duplicate" data-id="' + escapeHtml(acc.id) + '" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition">Duplicar</button>' +
+                        '<button type="button" data-action="edit" data-id="' + escapeHtml(acc.id) + '" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 transition">Editar</button>' +
+                        '<button type="button" data-action="delete" data-id="' + escapeHtml(acc.id) + '" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">Excluir</button>' +
+                        '</div>' +
+                        '</div>' +
+                        '</div>'
+                    );
+                }).join('');
+            }
+
+            // Renderiza opções do select de filtro por banco e chips de seleção de bancos para impressão
+            function renderBankControls() {
+                const previousSelectValue = filterBankSelect.value || '__ALL__';
+                const uniqueBanks = Array.from(new Set(accounts.map(function (a) {
+                    return normalizeBankName(a.bankName);
+                }))).sort(compareBanksPriority);
+
+                let selectHtml = '<option value="__ALL__">Todos os Bancos</option>';
+                uniqueBanks.forEach(function (bank) {
+                    const selectedAttr = previousSelectValue === bank ? ' selected' : '';
+                    selectHtml += '<option value="' + escapeHtml(bank) + '"' + selectedAttr + '>' + escapeHtml(bank) + '</option>';
+                });
+                filterBankSelect.innerHTML = selectHtml;
+
+                if (uniqueBanks.length === 0) {
+                    bankPrintSelectionChips.innerHTML = '<span class="text-xs text-slate-500">Nenhum banco cadastrado ainda.</span>';
+                    return;
+                }
+
+                bankPrintSelectionChips.innerHTML = uniqueBanks.map(function (bank) {
+                    const bankAccounts = accounts.filter(function (a) {
+                        return normalizeBankName(a.bankName) === bank;
+                    });
+                    const checkedCount = bankAccounts.filter(function (a) {
+                        return Boolean(a.selected);
+                    }).length;
+                    const isBankPrintChecked = selectedPrintBanks.has(bank);
+                    const bankTotalSelected = bankAccounts
+                        .filter(function (a) { return Boolean(a.selected) && isBankPrintChecked; })
+                        .reduce(function (sum, a) { return sum + (Number(a.amount) || 0); }, 0);
+
+                    return (
+                        '<label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer select-none transition ' +
+                        (isBankPrintChecked
+                            ? 'bg-emerald-50 border-emerald-500 text-emerald-950 shadow-sm'
+                            : 'bg-white border-slate-300 text-slate-500 hover:border-slate-400') +
+                        '">' +
+                        '<input type="checkbox" data-print-bank="' + escapeHtml(bank) + '"' + (isBankPrintChecked ? ' checked' : '') + ' class="rounded text-emerald-600 focus:ring-emerald-500" />' +
+                        '<span>' + escapeHtml(bank) + '</span>' +
+                        '<span class="text-[11px] px-1.5 py-0.5 rounded bg-white/90 border border-slate-200 text-slate-700">' + checkedCount + '/' + bankAccounts.length + '</span>' +
+                        '<span class="text-[11px] font-extrabold text-emerald-700">' + escapeHtml(formatCurrencyBRL(bankTotalSelected)) + '</span>' +
+                        '</label>'
+                    );
+                }).join('');
+            }
+
+            // Renderiza lista interativa de contas na Aba 2
+            function renderPdfSelectableList(filtered) {
+                const markedFiltered = filtered.filter(function (a) { return Boolean(a.selected); }).length;
+                pdfFilteredCounter.textContent = filtered.length + ' exibidas • ' + markedFiltered + ' marcadas';
+
+                if (filtered.length === 0) {
+                    pdfSelectableList.innerHTML =
+                        '<div class="text-center py-8 px-4 rounded-xl border border-dashed border-slate-300 bg-slate-50">' +
+                        '<p class="text-sm font-bold text-slate-700">Nenhuma conta encontrada com esses filtros.</p>' +
+                        '<p class="text-xs text-slate-500 mt-1">Ajuste as datas, o banco ou a busca acima.</p>' +
+                        '</div>';
+                    return;
+                }
+
+                pdfSelectableList.innerHTML = filtered.map(function (acc) {
+                    const normBank = normalizeBankName(acc.bankName);
+                    const isBankIncludedInPrint = selectedPrintBanks.has(normBank);
+                    const isChecked = Boolean(acc.selected);
+                    const varBadge = acc.variation
+                        ? '<span class="inline-flex items-center text-[11px] font-extrabold px-2 py-0.5 rounded bg-amber-100 text-amber-950 border border-amber-300">' + escapeHtml(acc.variation) + '</span>'
+                        : '';
+                    const printStatusWarning = (isChecked && !isBankIncludedInPrint)
+                        ? '<span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded">Banco desmarcado p/ impressão</span>'
+                        : '';
+
+                    return (
+                        '<div class="p-3.5 rounded-xl border transition flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ' +
+                        (isChecked
+                            ? 'bg-emerald-50/40 border-emerald-300'
+                            : 'bg-white border-slate-200 opacity-80') +
+                        '">' +
+                        '<label class="flex items-start gap-3 cursor-pointer flex-1 min-w-0 select-none">' +
+                        '<input type="checkbox" data-toggle-id="' + escapeHtml(acc.id) + '"' + (isChecked ? ' checked' : '') + ' class="mt-1 w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 shrink-0" />' +
+                        '<div class="min-w-0 flex-1">' +
+                        '<div class="flex items-center gap-2 flex-wrap">' +
+                        '<span class="text-sm font-extrabold text-slate-900">' + escapeHtml(acc.whatsappName) + '</span>' +
+                        '<span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-800 border border-slate-200">' + escapeHtml(normBank) + '</span>' +
+                        varBadge +
+                        '<span class="text-xs font-semibold text-slate-500">' + escapeHtml(formatDateBR(acc.date)) + '</span>' +
+                        printStatusWarning +
+                        '</div>' +
+                        '<p class="text-xs sm:text-sm font-bold text-slate-700 mt-1 break-words">' +
+                        escapeHtml(acc.accountNumber) +
+                        (acc.agency ? ' • Ag. ' + escapeHtml(acc.agency) : '') +
+                        '</p>' +
+                        (acc.note ? '<p class="text-xs text-slate-500 mt-0.5">Obs.: ' + escapeHtml(acc.note) + '</p>' : '') +
+                        '</div>' +
+                        '</label>' +
+                        '<div class="flex items-center justify-between sm:justify-end gap-3 shrink-0 pl-7 sm:pl-0">' +
+                        '<span class="text-base font-black text-slate-900">' + escapeHtml(formatCurrencyBRL(acc.amount)) + '</span>' +
+                        '<div class="flex items-center gap-1">' +
+                        '<button type="button" data-action="edit" data-id="' + escapeHtml(acc.id) + '" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 transition">Editar</button>' +
+                        '<button type="button" data-action="delete" data-id="' + escapeHtml(acc.id) + '" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 transition">Excluir</button>' +
+                        '</div>' +
+                        '</div>' +
+                        '</div>'
+                    );
+                }).join('');
+            }
+
+            // Renderiza a Folha A4 (#folha-a4)
+            function renderFolhaA4(printableItems) {
+                const customTitle = (pdfReportTitleInput.value || '').trim() || 'Relatório de Contas para Pagamento';
+                const responsible = (pdfResponsibleNameInput.value || '').trim();
+                const footerNote = (pdfFooterNoteInput.value || '').trim();
+                const layoutMode = pdfLayoutModeSelect.value;
+                const showVariation = pdfOptVariation.checked;
+                const showCheckboxes = pdfOptCheckboxes.checked;
+                const isCompact = pdfOptCompact.checked;
+                const bigAccount = pdfOptBigAccount.checked;
+
+                const now = new Date();
+                const emittedAt = now.toLocaleDateString('pt-BR') + ' às ' + now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+                const totalAmount = printableItems.reduce(function (sum, item) {
+                    return sum + (Number(item.amount) || 0);
+                }, 0);
+
+                const activeBanksList = Array.from(new Set(printableItems.map(function (i) {
+                    return normalizeBankName(i.bankName);
+                }))).sort(compareBanksPriority);
+
+                let headerHtml =
+                    '<div class="border-b-2 border-slate-900 pb-4 mb-5 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">' +
+                    '<div>' +
+                    '<h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">' + escapeHtml(customTitle) + '</h2>' +
+                    '<div class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 font-semibold">' +
+                    '<span>Emissão: ' + escapeHtml(emittedAt) + '</span>' +
+                    (responsible ? '<span>Para: <strong class="text-slate-900">' + escapeHtml(responsible) + '</strong></span>' : '') +
+                    (activeBanksList.length > 0 ? '<span>Bancos: <strong class="text-slate-900">' + escapeHtml(activeBanksList.join(', ')) + '</strong></span>' : '') +
+                    '</div>' +
+                    (footerNote ? '<p class="mt-2 text-xs font-bold text-slate-800 bg-slate-100 px-3 py-1.5 rounded-lg inline-block">Obs.: ' + escapeHtml(footerNote) + '</p>' : '') +
+                    '</div>' +
+                    '<div class="sm:text-right bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 shrink-0">' +
+                    '<div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Total Geral (' + printableItems.length + (printableItems.length === 1 ? ' conta' : ' contas') + ')</div>' +
+                    '<div class="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">' + escapeHtml(formatCurrencyBRL(totalAmount)) + '</div>' +
+                    '</div>' +
+                    '</div>';
+
+                if (printableItems.length === 0) {
+                    folhaA4.innerHTML =
+                        headerHtml +
+                        '<div class="text-center py-12 px-4 border border-dashed border-slate-300 rounded-xl bg-slate-50/70">' +
+                        '<p class="text-base font-extrabold text-slate-700">Nenhuma conta selecionada para gerar o PDF.</p>' +
+                        '<p class="text-xs text-slate-500 mt-1">Marque os bancos e as contas acima para montar a folha de pagamento.</p>' +
+                        '</div>';
+                    return;
+                }
+
+                const cellPad = isCompact ? 'py-1.5 px-2.5' : 'py-2.5 px-3';
+                const nameClass = bigAccount
+                    ? (isCompact ? 'text-sm sm:text-base font-black text-slate-950' : 'text-base sm:text-lg font-black text-slate-950')
+                    : (isCompact ? 'text-xs font-extrabold text-slate-900' : 'text-sm font-extrabold text-slate-900');
+                const accountClass = bigAccount
+                    ? (isCompact ? 'text-sm sm:text-base font-black text-slate-900 tracking-tight' : 'text-base sm:text-lg font-black text-slate-900 tracking-tight')
+                    : (isCompact ? 'text-xs font-bold text-slate-800' : 'text-sm font-bold text-slate-800');
+                const valueClass = bigAccount
+                    ? (isCompact ? 'text-sm sm:text-base font-black text-slate-950 whitespace-nowrap' : 'text-base sm:text-lg font-black text-slate-950 whitespace-nowrap')
+                    : (isCompact ? 'text-xs sm:text-sm font-black text-slate-900 whitespace-nowrap' : 'text-sm sm:text-base font-black text-slate-900 whitespace-nowrap');
+
+                function buildRowHtml(item, showBankColumn) {
+                    const normBank = normalizeBankName(item.bankName);
+                    const varInline = (showVariation && item.variation)
+                        ? ' <span class="inline-block ml-1.5 px-2 py-0.5 rounded bg-amber-100 border border-amber-400 text-slate-950 font-black ' + (bigAccount ? 'text-xs sm:text-sm' : 'text-[11px]') + '">[' + escapeHtml(item.variation) + ']</span>'
+                        : '';
+                    const agencyPart = item.agency ? ' <span class="font-bold text-slate-700">(Ag. ' + escapeHtml(item.agency) + ')</span>' : '';
+                    const notePart = item.note ? '<div class="text-[11px] font-semibold text-slate-600 mt-0.5">Obs.: ' + escapeHtml(item.note) + '</div>' : '';
+
+                    const checkCell = showCheckboxes
+                        ? '<td class="' + cellPad + ' align-top w-8 text-center"><span class="inline-block w-4 h-4 border-2 border-slate-800 rounded-sm mt-0.5"></span></td>'
+                        : '';
+
+                    const bankCell = showBankColumn
+                        ? '<td class="' + cellPad + ' align-top text-xs font-extrabold text-slate-800 whitespace-nowrap">' + escapeHtml(normBank) + '</td>'
+                        : '';
+
+                    return (
+                        '<tr class="border-b border-slate-200">' +
+                        checkCell +
+                        '<td class="' + cellPad + ' align-top text-xs font-bold text-slate-700 whitespace-nowrap">' + escapeHtml(formatDateBR(item.date)) + '</td>' +
+                        bankCell +
+                        '<td class="' + cellPad + ' align-top">' +
+                        '<div class="' + nameClass + ' leading-snug">' + escapeHtml(item.whatsappName) + '</div>' +
+                        '<div class="' + accountClass + ' leading-snug mt-0.5 break-words">' + escapeHtml(item.accountNumber) + agencyPart + varInline + '</div>' +
+                        notePart +
+                        '</td>' +
+                        '<td class="' + cellPad + ' align-top text-right ' + valueClass + '">' + escapeHtml(formatCurrencyBRL(item.amount)) + '</td>' +
+                        '</tr>'
+                    );
+                }
+
+                let bodyHtml = '';
+
+                if (layoutMode === 'bank_date' || layoutMode === 'bank_value_desc') {
+                    const groups = {};
+                    printableItems.forEach(function (item) {
+                        const b = normalizeBankName(item.bankName);
+                        if (!groups[b]) groups[b] = [];
+                        groups[b].push(item);
+                    });
+
+                    const sortedBankNames = Object.keys(groups).sort(compareBanksPriority);
+
+                    bodyHtml = sortedBankNames.map(function (bName) {
+                        const bItems = groups[bName].slice();
+                        if (layoutMode === 'bank_value_desc') {
+                            bItems.sort(function (a, b) {
+                                return (Number(b.amount) || 0) - (Number(a.amount) || 0);
+                            });
+                        } else {
+                            bItems.sort(function (a, b) {
+                                if (a.date !== b.date) return a.date.localeCompare(b.date);
+                                return a.whatsappName.localeCompare(b.whatsappName, 'pt-BR');
+                            });
+                        }
+
+                        const bTotal = bItems.reduce(function (s, it) { return s + (Number(it.amount) || 0); }, 0);
+
+                        // Subtotais por data quando houver mais de uma data no banco
+                        const byDate = {};
+                        bItems.forEach(function (it) {
+                            const dKey = it.date || 'Sem data';
+                            byDate[dKey] = (byDate[dKey] || 0) + (Number(it.amount) || 0);
+                        });
+                        const dateKeys = Object.keys(byDate).sort();
+                        let dateSubtotalsHtml = '';
+                        if (dateKeys.length > 1) {
+                            dateSubtotalsHtml =
+                                '<div class="px-3 py-1.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-bold text-slate-700">' +
+                                '<span class="uppercase tracking-wider text-slate-500">Por Data:</span>' +
+                                dateKeys.map(function (dk) {
+                                    return '<span>' + escapeHtml(formatDateBR(dk)) + ': <strong class="text-slate-900">' + escapeHtml(formatCurrencyBRL(byDate[dk])) + '</strong></span>';
+                                }).join('') +
+                                '</div>';
+                        }
+
+                        return (
+                            '<div class="bank-group-block mb-6 border border-slate-300 rounded-xl overflow-hidden">' +
+                            '<div class="bg-slate-100 px-3.5 py-2.5 border-b border-slate-300 flex items-center justify-between gap-2">' +
+                            '<h3 class="text-sm sm:text-base font-black text-slate-900 uppercase tracking-wide">' + escapeHtml(bName) + ' <span class="text-xs font-bold text-slate-600 normal-case">(' + bItems.length + ')</span></h3>' +
+                            '<span class="text-sm sm:text-base font-black text-slate-950">Subtotal: ' + escapeHtml(formatCurrencyBRL(bTotal)) + '</span>' +
+                            '</div>' +
+                            '<table class="w-full border-collapse text-left">' +
+                            '<thead>' +
+                            '<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">' +
+                            (showCheckboxes ? '<th class="py-1.5 px-2.5 w-8 text-center">OK</th>' : '') +
+                            '<th class="py-1.5 px-2.5 whitespace-nowrap">Data</th>' +
+                            '<th class="py-1.5 px-2.5">Nome / Conta / Variação</th>' +
+                            '<th class="py-1.5 px-2.5 text-right whitespace-nowrap">Valor</th>' +
+                            '</tr>' +
+                            '</thead>' +
+                            '<tbody>' +
+                            bItems.map(function (it) { return buildRowHtml(it, false); }).join('') +
+                            '</tbody>' +
+                            '</table>' +
+                            dateSubtotalsHtml +
+                            '</div>'
+                        );
+                    }).join('');
+                } else if (layoutMode === 'date_bank') {
+                    const dateGroups = {};
+                    printableItems.forEach(function (item) {
+                        const dKey = item.date || 'Sem data';
+                        if (!dateGroups[dKey]) dateGroups[dKey] = [];
+                        dateGroups[dKey].push(item);
+                    });
+
+                    const orderedDates = Object.keys(dateGroups).sort();
+                    bodyHtml = orderedDates.map(function (dKey) {
+                        const sortedItems = dateGroups[dKey].slice().sort(function (a, b) {
+                            return compareBanksPriority(a.bankName, b.bankName);
+                        });
+                        const dTotal = sortedItems.reduce(function (s, it) { return s + (Number(it.amount) || 0); }, 0);
+
+                        return (
+                            '<div class="date-group-block mb-6 border border-slate-300 rounded-xl overflow-hidden">' +
+                            '<div class="bg-slate-100 px-3.5 py-2.5 border-b border-slate-300 flex items-center justify-between gap-2">' +
+                            '<h3 class="text-sm sm:text-base font-black text-slate-900">Data: ' + escapeHtml(formatDateBR(dKey)) + ' <span class="text-xs font-bold text-slate-600">(' + sortedItems.length + ')</span></h3>' +
+                            '<span class="text-sm sm:text-base font-black text-slate-950">Subtotal: ' + escapeHtml(formatCurrencyBRL(dTotal)) + '</span>' +
+                            '</div>' +
+                            '<table class="w-full border-collapse text-left">' +
+                            '<thead>' +
+                            '<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">' +
+                            (showCheckboxes ? '<th class="py-1.5 px-2.5 w-8 text-center">OK</th>' : '') +
+                            '<th class="py-1.5 px-2.5 whitespace-nowrap">Data</th>' +
+                            '<th class="py-1.5 px-2.5 whitespace-nowrap">Banco</th>' +
+                            '<th class="py-1.5 px-2.5">Nome / Conta / Variação</th>' +
+                            '<th class="py-1.5 px-2.5 text-right whitespace-nowrap">Valor</th>' +
+                            '</tr>' +
+                            '</thead>' +
+                            '<tbody>' +
+                            sortedItems.map(function (it) { return buildRowHtml(it, true); }).join('') +
+                            '</tbody>' +
+                            '</table>' +
+                            '</div>'
+                        );
+                    }).join('');
+                } else {
+                    const flatSorted = printableItems.slice().sort(function (a, b) {
+                        if (layoutMode === 'value_desc') {
+                            return (Number(b.amount) || 0) - (Number(a.amount) || 0);
+                        }
+                        if (layoutMode === 'value_asc') {
+                            return (Number(a.amount) || 0) - (Number(b.amount) || 0);
+                        }
+                        return String(a.whatsappName || '').localeCompare(String(b.whatsappName || ''), 'pt-BR');
+                    });
+
+                    bodyHtml =
+                        '<div class="border border-slate-300 rounded-xl overflow-hidden">' +
+                        '<table class="w-full border-collapse text-left">' +
+                        '<thead>' +
+                        '<tr class="bg-slate-100 border-b border-slate-300 text-[11px] font-extrabold uppercase tracking-wider text-slate-700">' +
+                        (showCheckboxes ? '<th class="py-2 px-2.5 w-8 text-center">OK</th>' : '') +
+                        '<th class="py-2 px-2.5 whitespace-nowrap">Data</th>' +
+                        '<th class="py-2 px-2.5 whitespace-nowrap">Banco</th>' +
+                        '<th class="py-2 px-2.5">Nome / Conta / Variação</th>' +
+                        '<th class="py-2 px-2.5 text-right whitespace-nowrap">Valor</th>' +
+                        '</tr>' +
+                        '</thead>' +
+                        '<tbody>' +
+                        flatSorted.map(function (it) { return buildRowHtml(it, true); }).join('') +
+                        '</tbody>' +
+                        '</table>' +
+                        '</div>';
+                }
+
+                folhaA4.innerHTML = headerHtml + bodyHtml;
+            }
+
+            // Atualiza barra inferior fixa
+            function updateBottomSummary() {
+                const printable = getPrintableAccounts();
+                const total = printable.reduce(function (sum, item) {
+                    return sum + (Number(item.amount) || 0);
+                }, 0);
+
+                selectedCountBadge.textContent = printable.length + (printable.length === 1 ? ' selecionada' : ' selecionadas');
+                selectedTotalAmount.textContent = formatCurrencyBRL(total);
+
+                const banksSet = Array.from(new Set(printable.map(function (i) {
+                    return normalizeBankName(i.bankName);
+                }))).sort(compareBanksPriority);
+
+                if (banksSet.length > 0) {
+                    selectedBanksSummary.textContent = '• ' + banksSet.join(', ');
+                } else {
+                    selectedBanksSummary.textContent = '';
+                }
+            }
+
+            // Renderiza toda a workspace da Aba 2
+            function renderPdfWorkspace() {
+                syncPrintBanksWithAccounts(false);
+                renderBankControls();
+                const filtered = getFilteredAccounts();
+                renderPdfSelectableList(filtered);
+                renderFolhaA4(getPrintableAccounts());
+                updateBottomSummary();
+            }
+
+            // Limpa / reseta formulário da Aba 1
+            function resetForm() {
+                editingIdInput.value = '';
+                formTitle.textContent = 'Nova Conta Recebida no WhatsApp';
+                editBadge.classList.add('hidden');
+                submitBtnLabel.textContent = 'Salvar Conta';
+                cancelEditBtn.classList.add('hidden');
+
+                whatsappNameInput.value = '';
+                accountNumberInput.value = '';
+                bankNameInput.value = '';
+                agencyNumberInput.value = '';
+                accountVariationInput.value = '';
+                amountInput.value = '';
+                paymentDateInput.value = getTodayISO();
+                accountNoteInput.value = '';
+                updateVariationHighlight();
+            }
+
+            function startEditAccount(id) {
+                const found = accounts.find(function (a) { return a.id === id; });
+                if (!found) return;
+
+                editingIdInput.value = found.id;
+                formTitle.textContent = 'Editar Conta Cadastrada';
+                editBadge.classList.remove('hidden');
+                submitBtnLabel.textContent = 'Atualizar Conta';
+                cancelEditBtn.classList.remove('hidden');
+
+                whatsappNameInput.value = found.whatsappName;
+                accountNumberInput.value = found.accountNumber;
+                bankNameInput.value = found.bankName;
+                agencyNumberInput.value = found.agency || '';
+                accountVariationInput.value = found.variation || '';
+                amountInput.value = formatMaskFromCents(Math.round((Number(found.amount) || 0) * 100));
+                paymentDateInput.value = found.date || getTodayISO();
+                accountNoteInput.value = found.note || '';
+                updateVariationHighlight();
+
+                switchTab('manage');
+            }
+
+            function duplicateAccount(id) {
+                const found = accounts.find(function (a) { return a.id === id; });
+                if (!found) return;
+
+                const copy = {
+                    id: generateId(),
+                    whatsappName: found.whatsappName,
+                    accountNumber: found.accountNumber,
+                    bankName: normalizeBankName(found.bankName),
+                    agency: found.agency || '',
+                    variation: found.variation || '',
+                    amount: Number(found.amount) || 0,
+                    date: getTodayISO(),
+                    note: found.note || '',
+                    selected: true
+                };
+
+                accounts.unshift(copy);
+                selectedPrintBanks.add(copy.bankName);
+                saveToStorage();
+                renderRecentAccounts();
+                updateBottomSummary();
+                showToast('Conta duplicada para hoje!', 'success');
+            }
+
+            function deleteAccount(id) {
+                const found = accounts.find(function (a) { return a.id === id; });
+                if (!found) return;
+
+                openConfirmModal(
+                    'Excluir conta',
+                    'Deseja excluir a conta de "' + found.whatsappName + '" (' + formatCurrencyBRL(found.amount) + ')?',
+                    function () {
+                        accounts = accounts.filter(function (a) { return a.id !== id; });
+                        syncPrintBanksWithAccounts(false);
+                        saveToStorage();
+                        renderRecentAccounts();
+                        if (activeTab === 'pdf') {
+                            renderPdfWorkspace();
+                        } else {
+                            updateBottomSummary();
+                        }
+                        showToast('Conta excluída.', 'success');
+                    }
+                );
+            }
+
+            // Parser de mensagem colada do WhatsApp
+            function parseMoneyText(raw) {
+                let c = String(raw || '').replace(/\s/g, '');
+                const lastComma = c.lastIndexOf(',');
+                const lastDot = c.lastIndexOf('.');
+                if (lastComma > -1 && lastDot > -1) {
+                    c = lastComma > lastDot ? c.replace(/\./g, '').replace(',', '.') : c.replace(/,/g, '');
+                } else if (lastComma > -1) {
+                    c = c.replace(/\./g, '').replace(',', '.');
+                } else if (/^\d{1,3}(\.\d{3})+$/.test(c)) {
+                    c = c.replace(/\./g, '');
+                }
+                return parseFloat(c);
+            }
+
+            function parseWhatsAppMessage() {
+                const rawText = (whatsappRawInput.value || '').trim();
+                if (!rawText) {
+                    showToast('Cole uma mensagem do WhatsApp primeiro.', 'warning');
+                    return;
+                }
+                const folded = foldText(rawText);
+
+                if (!editingIdInput.value) {
+                    [whatsappNameInput, accountNumberInput, bankNameInput, agencyNumberInput, accountVariationInput, amountInput].forEach(function (el) { el.value = ''; });
+                }
+
+                // Banco
+                let bank = '';
+                if (/banco do brasil|\bbb\b/.test(folded)) bank = 'Banco do Brasil';
+                else if (/caixa|\bcef\b/.test(folded)) bank = 'Caixa';
+                else if (/bradesco/.test(folded)) bank = 'Bradesco';
+                else {
+                    [['nubank', 'Nubank'], ['itau', 'Itaú'], ['santander', 'Santander'], ['sicoob', 'Sicoob'], ['sicredi', 'Sicredi'], ['inter', 'Inter']].some(function (p) {
+                        if (new RegExp('\\b' + p[0] + '\\b').test(folded)) { bank = p[1]; return true; }
+                        return false;
+                    });
+                }
+                if (bank) bankNameInput.value = bank;
+                updateVariationHighlight();
+
+                // Variação / operação
+                const varMatch = rawText.match(/\b(?:var(?:ia[cç][aã]o)?|op(?:era[cç][aã]o)?)\.?\s*[:\-]?\s*(\d{1,4})\b/i);
+                if (varMatch) {
+                    accountVariationInput.value = (/^op/i.test(varMatch[0]) ? 'Op. ' : 'Var. ') + varMatch[1];
+                } else if (/\bcc\b/i.test(rawText) && (!bank || bank === 'Bradesco')) {
+                    accountVariationInput.value = 'CC';
+                }
+
+                // Agência e conta
+                const agMatch = rawText.match(/\bag(?:[eê]ncia)?\b\.?\s*[:\-]?\s*(\d+(?:-?[\dxX])?)/i);
+                if (agMatch && !agencyNumberInput.value.trim()) agencyNumberInput.value = agMatch[1];
+
+                const accMatch = rawText.match(/(?:\bconta(?:\s+(?:corrente|poupan[cç]a))?|\bc\/c|\bcc)\b\.?\s*[:\-]?\s*(\d[\d.]*(?:-[\dxX])?)/i);
+                const acc = accMatch ? accMatch[1].replace(/\.+$/, '') : '';
+
+                // Valor (aceita "R$ 1.250,00", "R$ 1250", "R$ 1.250")
+                const moneyMatch = rawText.match(/r\$\s*(\d[\d.,]*\d|\d)/i) || rawText.match(/\b(\d{1,3}(?:\.\d{3})*,\d{2})\b/);
+                let amountFound = false;
+                if (moneyMatch) {
+                    const v = parseMoneyText(moneyMatch[1]);
+                    if (!isNaN(v) && v > 0) {
+                        amountInput.value = formatMaskFromCents(Math.round(v * 100));
+                        amountFound = true;
+                    }
+                }
+
+                // Nome: primeira linha, cortada no primeiro separador ou palavra-chave
+                const lines = rawText.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+                const firstLine = lines[0] || '';
+                let name = firstLine.split(/\s+[-–—]\s+|[–—|•,;]|r\$|\b(?:banco|bb|caixa|cef|bradesco|ag(?:[eê]ncia)?|conta|cc|cpf|pix|var|op)\b/i)[0] || '';
+                name = name.replace(/^(?:nome|titular)\s*[:\-]\s*/i, '').replace(/[:\s\-–—]+$/, '').trim().slice(0, 60);
+                if (name && !whatsappNameInput.value.trim()) whatsappNameInput.value = name;
+
+                if (!accountNumberInput.value.trim()) {
+                    accountNumberInput.value = acc ? (name ? name + ' • Conta ' + acc : 'Conta ' + acc) : firstLine.slice(0, 80);
+                }
+
+                const missing = [];
+                if (!bankNameInput.value.trim()) missing.push('banco');
+                if (!amountFound) missing.push('valor');
+                if (!acc) missing.push('conta');
+                if (missing.length) {
+                    showToast('Preenchido, mas confira: ' + missing.join(', ') + ' não encontrado.', 'warning');
+                } else {
+                    showToast('Campos preenchidos! Confira antes de salvar.', 'success');
+                }
+            }
+
+            // Copiar resumo para WhatsApp
+            function copySummaryToWhatsApp() {
+                const printable = getPrintableAccounts();
+                if (printable.length === 0) {
+                    showToast('Selecione ao menos uma conta para copiar o resumo.', 'warning');
+                    return;
+                }
+
+                const title = (pdfReportTitleInput.value || '').trim() || 'Contas para Pagamento';
+                const total = printable.reduce(function (s, a) { return s + (Number(a.amount) || 0); }, 0);
+
+                const grouped = {};
+                printable.forEach(function (item) {
+                    const b = normalizeBankName(item.bankName);
+                    if (!grouped[b]) grouped[b] = [];
+                    grouped[b].push(item);
+                });
+
+                const lines = ['*' + title + '* (' + getDateBRNow() + ')', ''];
+                Object.keys(grouped).sort(compareBanksPriority).forEach(function (bName) {
+                    const bItems = grouped[bName];
+                    const bSub = bItems.reduce(function (s, a) { return s + (Number(a.amount) || 0); }, 0);
+                    lines.push('*' + bName + '* — Subtotal: *' + formatCurrencyBRL(bSub) + '*');
+                    bItems.forEach(function (it) {
+                        const varStr = it.variation ? ' [' + it.variation + ']' : '';
+                        const agStr = it.agency ? ' Ag ' + it.agency : '';
+                        lines.push('• ' + it.whatsappName + ' | ' + it.accountNumber + agStr + varStr + ' — *' + formatCurrencyBRL(it.amount) + '*');
+                    });
+                    lines.push('');
+                });
+
+                lines.push('*TOTAL GERAL: ' + formatCurrencyBRL(total) + '*');
+
+                const textToCopy = lines.join('\n').trim();
+
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    navigator.clipboard.writeText(textToCopy).then(function () {
+                        showToast('Resumo copiado para o WhatsApp!', 'success');
+                    }).catch(function () {
+                        fallbackCopyText(textToCopy);
+                    });
+                } else {
+                    fallbackCopyText(textToCopy);
+                }
+            }
+
+            function getDateBRNow() {
+                return new Date().toLocaleDateString('pt-BR');
+            }
+
+            function fallbackCopyText(text) {
+                try {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.setAttribute('readonly', '');
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    showToast('Resumo copiado para o WhatsApp!', 'success');
+                } catch (err) {
+                    console.error('Erro ao copiar texto:', err);
+                    showToast('Não foi possível copiar o resumo.', 'error');
+                }
+            }
+
+            // Exportar / Importar JSON
+            function exportAccountsJson() {
+                try {
+                    const payload = {
+                        app: 'ContasZap PDF',
+                        exportedAt: new Date().toISOString(),
+                        accounts: accounts,
+                        selectedPrintBanks: Array.from(selectedPrintBanks)
+                    };
+                    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = 'contaszap-backup-' + getTodayISO() + '.json';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+                    showToast('Backup JSON exportado com sucesso!', 'success');
+                } catch (err) {
+                    console.error('Erro ao exportar JSON:', err);
+                    showToast('Erro ao exportar backup.', 'error');
+                }
+            }
+
+            function importAccountsJson(file) {
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    try {
+                        const parsed = JSON.parse(String(e.target.result || ''));
+                        const importedList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.accounts) ? parsed.accounts : null);
+                        if (!importedList) {
+                            showToast('Arquivo JSON inválido.', 'error');
+                            return;
+                        }
+
+                        accounts = importedList.map(function (item) {
+                            return {
+                                id: item.id || generateId(),
+                                whatsappName: String(item.whatsappName || '').trim(),
+                                accountNumber: String(item.accountNumber || '').trim(),
+                                bankName: normalizeBankName(item.bankName || ''),
+                                agency: String(item.agency || '').trim(),
+                                variation: String(item.variation || '').trim(),
+                                amount: Number(item.amount) || 0,
+                                date: String(item.date || getTodayISO()).trim(),
+                                note: String(item.note || '').trim(),
+                                selected: item.selected !== undefined ? Boolean(item.selected) : true
+                            };
+                        });
+
+                        if (Array.isArray(parsed.selectedPrintBanks)) {
+                            selectedPrintBanks = new Set(parsed.selectedPrintBanks.map(normalizeBankName));
+                        } else {
+                            selectedPrintBanks = new Set(accounts.map(function (a) { return normalizeBankName(a.bankName); }));
+                        }
+
+                        syncPrintBanksWithAccounts(false);
+                        saveToStorage();
+                        renderRecentAccounts();
+                        if (activeTab === 'pdf') {
+                            renderPdfWorkspace();
+                        } else {
+                            updateBottomSummary();
+                        }
+                        showToast('Backup importado com sucesso!', 'success');
+                    } catch (err) {
+                        console.error('Erro ao importar JSON:', err);
+                        showToast('Erro ao ler o arquivo JSON.', 'error');
+                    }
+                };
+                reader.readAsText(file);
+            }
+
+            // Event Listeners
+            tabBtnManage.addEventListener('click', function () { switchTab('manage'); });
+            tabBtnPdf.addEventListener('click', function () { switchTab('pdf'); });
+            goToPdfFromFormBtn.addEventListener('click', function () { switchTab('pdf'); });
+
+            bottomActionBtn.addEventListener('click', function () {
+                if (activeTab === 'manage') {
+                    switchTab('pdf');
+                } else {
+                    window.print();
+                }
+            });
+
+            parseWaBtn.addEventListener('click', parseWhatsAppMessage);
+            clearWaBtn.addEventListener('click', function () {
+                whatsappRawInput.value = '';
+            });
+
+            // Atalhos de banco
+            document.querySelectorAll('.quick-bank-btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const bank = btn.getAttribute('data-bank') || '';
+                    bankNameInput.value = bank;
+                    updateVariationHighlight();
+                    if (!bank) {
+                        bankNameInput.focus();
+                    } else if (!accountVariationInput.value.trim()) {
+                        if (bank === 'Banco do Brasil') accountVariationInput.value = 'Var. 51';
+                        else if (bank === 'Caixa') accountVariationInput.value = 'Op. 013';
+                        else if (bank === 'Bradesco') accountVariationInput.value = 'CC';
+                    }
+                });
+            });
+
+            bankNameInput.addEventListener('input', updateVariationHighlight);
+
+            // Atalhos de variação / operação
+            document.querySelectorAll('.quick-var-btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const v = btn.getAttribute('data-var') || '';
+                    accountVariationInput.value = v;
+                    if (v.includes('Var.') && !bankNameInput.value.trim()) {
+                        bankNameInput.value = 'Banco do Brasil';
+                    } else if (v.includes('Op.') && !bankNameInput.value.trim()) {
+                        bankNameInput.value = 'Caixa';
+                    } else if (v === 'CC' && !bankNameInput.value.trim()) {
+                        bankNameInput.value = 'Bradesco';
+                    }
+                    updateVariationHighlight();
+                });
+            });
+
+            // Máscara monetária em tempo real
+            amountInput.addEventListener('input', function () {
+                const digits = amountInput.value.replace(/\D/g, '');
+                if (!digits) {
+                    amountInput.value = '';
+                    return;
+                }
+                amountInput.value = formatMaskFromCents(Number(digits));
+            });
+
+            // Envio do formulário
+            accountForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+
+                const waName = (whatsappNameInput.value || '').trim();
+                const accNum = (accountNumberInput.value || '').trim();
+                const rawBank = (bankNameInput.value || '').trim();
+                const agency = (agencyNumberInput.value || '').trim();
+                const variation = (accountVariationInput.value || '').trim();
+                const amountVal = parseAmountInputToNumber(amountInput.value);
+                const dateVal = (paymentDateInput.value || '').trim() || getTodayISO();
+                const noteVal = (accountNoteInput.value || '').trim();
+
+                if (!waName) {
+                    showToast('Informe o Nome no WhatsApp.', 'warning');
+                    whatsappNameInput.focus();
+                    return;
+                }
+                if (!accNum) {
+                    showToast('Informe o Titular / Número da Conta.', 'warning');
+                    accountNumberInput.focus();
+                    return;
+                }
+                if (!rawBank) {
+                    showToast('Informe ou selecione o Banco.', 'warning');
+                    bankNameInput.focus();
+                    return;
+                }
+                if (amountVal <= 0) {
+                    showToast('Informe um Valor maior que R$ 0,00.', 'warning');
+                    amountInput.focus();
+                    return;
+                }
+
+                const normalizedBank = normalizeBankName(rawBank);
+                const existingId = editingIdInput.value;
+
+                if (existingId) {
+                    const idx = accounts.findIndex(function (a) { return a.id === existingId; });
+                    if (idx !== -1) {
+                        accounts[idx] = {
+                            id: existingId,
+                            whatsappName: waName,
+                            accountNumber: accNum,
+                            bankName: normalizedBank,
+                            agency: agency,
+                            variation: variation,
+                            amount: amountVal,
+                            date: dateVal,
+                            note: noteVal,
+                            selected: accounts[idx].selected
+                        };
+                        selectedPrintBanks.add(normalizedBank);
+                        saveToStorage();
+                        resetForm();
+                        renderRecentAccounts();
+                        updateBottomSummary();
+                        showToast('Conta atualizada com sucesso!', 'success');
+                        return;
+                    }
+                }
+
+                const newItem = {
+                    id: generateId(),
+                    whatsappName: waName,
+                    accountNumber: accNum,
+                    bankName: normalizedBank,
+                    agency: agency,
+                    variation: variation,
+                    amount: amountVal,
+                    date: dateVal,
+                    note: noteVal,
+                    selected: true
+                };
+
+                const commitNew = function () {
+                accounts.unshift(newItem);
+                selectedPrintBanks.add(normalizedBank);
+                saveToStorage();
+                resetForm();
+                renderRecentAccounts();
+                updateBottomSummary();
+                showToast('Conta salva com sucesso!', 'success');
+                };
+                const dup = findDuplicate(newItem);
+                if (dup) {
+                    openConfirmModal('Possível conta duplicada',
+                        'Já existe uma conta igual (' + dup.whatsappName + ', ' + formatCurrencyBRL(dup.amount) + ', ' + formatDateBR(dup.date) + '). Salvar mesmo assim?',
+                        commitNew);
+                } else {
+                    commitNew();
+                }
+            });
+
+            cancelEditBtn.addEventListener('click', resetForm);
+
+            clearAllAccountsBtn.addEventListener('click', function () {
+                if (accounts.length === 0) {
+                    showToast('Já não há contas cadastradas.', 'warning');
+                    return;
+                }
+                openConfirmModal(
+                    'Limpar todas as contas',
+                    'Tem certeza que deseja apagar todas as ' + accounts.length + ' contas salvas?',
+                    function () {
+                        accounts = [];
+                        selectedPrintBanks.clear();
+                        saveToStorage();
+                        resetForm();
+                        renderRecentAccounts();
+                        if (activeTab === 'pdf') {
+                            renderPdfWorkspace();
+                        } else {
+                            updateBottomSummary();
+                        }
+                        showToast('Todas as contas foram removidas.', 'success');
+                    }
+                );
+            });
+
+            // Delegação de ações nas listas
+            function handleListClick(e) {
+                const btn = e.target.closest('button[data-action][data-id]');
+                if (!btn) return;
+                const action = btn.getAttribute('data-action');
+                const id = btn.getAttribute('data-id');
+                if (action === 'edit') startEditAccount(id);
+                else if (action === 'duplicate') duplicateAccount(id);
+                else if (action === 'delete') deleteAccount(id);
+            }
+
+            recentAccountsList.addEventListener('click', handleListClick);
+            pdfSelectableList.addEventListener('click', handleListClick);
+
+            // Marcar / desmarcar conta individual na Aba 2
+            pdfSelectableList.addEventListener('change', function (e) {
+                const checkbox = e.target.closest('input[type="checkbox"][data-toggle-id]');
+                if (!checkbox) return;
+                const id = checkbox.getAttribute('data-toggle-id');
+                const found = accounts.find(function (a) { return a.id === id; });
+                if (!found) return;
+
+                found.selected = checkbox.checked;
+                if (found.selected) {
+                    selectedPrintBanks.add(normalizeBankName(found.bankName));
+                }
+                saveToStorage();
+                renderPdfWorkspace();
+            });
+
+            // Seleção múltipla de bancos para impressão / PDF
+            bankPrintSelectionChips.addEventListener('change', function (e) {
+                const cb = e.target.closest('input[type="checkbox"][data-print-bank]');
+                if (!cb) return;
+                const bank = cb.getAttribute('data-print-bank');
+                if (!bank) return;
+
+                if (cb.checked) {
+                    selectedPrintBanks.add(bank);
+                    accounts.forEach(function (a) {
+                        if (normalizeBankName(a.bankName) === bank) {
+                            a.selected = true;
+                        }
+                    });
+                } else {
+                    selectedPrintBanks.delete(bank);
+                }
+
+                saveToStorage();
+                renderPdfWorkspace();
+            });
+
+            selectAllBanksPrintBtn.addEventListener('click', function () {
+                accounts.forEach(function (a) {
+                    selectedPrintBanks.add(normalizeBankName(a.bankName));
+                });
+                saveToStorage();
+                renderPdfWorkspace();
+                showToast('Todos os bancos marcados para impressão.', 'success');
+            });
+
+            clearAllBanksPrintBtn.addEventListener('click', function () {
+                selectedPrintBanks.clear();
+                saveToStorage();
+                renderPdfWorkspace();
+                showToast('Bancos desmarcados para impressão.', 'warning');
+            });
+
+            checkFilteredBanksBtn.addEventListener('click', function () {
+                const filtered = getFilteredAccounts();
+                if (filtered.length === 0) {
+                    showToast('Nenhuma conta no filtro atual.', 'warning');
+                    return;
+                }
+                filtered.forEach(function (a) {
+                    selectedPrintBanks.add(normalizeBankName(a.bankName));
+                    a.selected = true;
+                });
+                saveToStorage();
+                renderPdfWorkspace();
+                showToast('Bancos e contas filtrados marcados!', 'success');
+            });
+
+            uncheckFilteredBanksBtn.addEventListener('click', function () {
+                const filtered = getFilteredAccounts();
+                if (filtered.length === 0) {
+                    showToast('Nenhuma conta no filtro atual.', 'warning');
+                    return;
+                }
+                const banksInFiltered = new Set(filtered.map(function (a) {
+                    return normalizeBankName(a.bankName);
+                }));
+                banksInFiltered.forEach(function (b) {
+                    selectedPrintBanks.delete(b);
+                });
+                saveToStorage();
+                renderPdfWorkspace();
+                showToast('Bancos filtrados removidos da impressão.', 'warning');
+            });
+
+            // Filtros e atalhos de data
+            [filterBankSelect, filterDateStartInput, filterDateEndInput, filterSearchInput].forEach(function (el) {
+                el.addEventListener('input', function () {
+                    if (activeTab === 'pdf') renderPdfWorkspace();
+                });
+                el.addEventListener('change', function () {
+                    if (activeTab === 'pdf') renderPdfWorkspace();
+                });
+            });
+
+            presetTodayBtn.addEventListener('click', function () {
+                const today = getTodayISO();
+                filterDateStartInput.value = today;
+                filterDateEndInput.value = today;
+                renderPdfWorkspace();
+            });
+
+            presetYesterdayBtn.addEventListener('click', function () {
+                const y = getOffsetDateISO(-1);
+                filterDateStartInput.value = y;
+                filterDateEndInput.value = y;
+                renderPdfWorkspace();
+            });
+
+            preset7daysBtn.addEventListener('click', function () {
+                filterDateStartInput.value = getOffsetDateISO(-6);
+                filterDateEndInput.value = getTodayISO();
+                renderPdfWorkspace();
+            });
+
+            clearFiltersBtn.addEventListener('click', function () {
+                filterBankSelect.value = '__ALL__';
+                filterDateStartInput.value = '';
+                filterDateEndInput.value = '';
+                filterSearchInput.value = '';
+                renderPdfWorkspace();
+            });
+
+            selectFilteredBtn.addEventListener('click', function () {
+                const filtered = getFilteredAccounts();
+                const ids = new Set(filtered.map(function (a) { return a.id; }));
+                accounts.forEach(function (a) {
+                    if (ids.has(a.id)) {
+                        a.selected = true;
+                        selectedPrintBanks.add(normalizeBankName(a.bankName));
+                    }
+                });
+                saveToStorage();
+                renderPdfWorkspace();
+            });
+
+            deselectFilteredBtn.addEventListener('click', function () {
+                const filtered = getFilteredAccounts();
+                const ids = new Set(filtered.map(function (a) { return a.id; }));
+                accounts.forEach(function (a) {
+                    if (ids.has(a.id)) {
+                        a.selected = false;
+                    }
+                });
+                saveToStorage();
+                renderPdfWorkspace();
+            });
+
+            invertFilteredBtn.addEventListener('click', function () {
+                const filtered = getFilteredAccounts();
+                const ids = new Set(filtered.map(function (a) { return a.id; }));
+                accounts.forEach(function (a) {
+                    if (ids.has(a.id)) {
+                        a.selected = !a.selected;
+                        if (a.selected) {
+                            selectedPrintBanks.add(normalizeBankName(a.bankName));
+                        }
+                    }
+                });
+                saveToStorage();
+                renderPdfWorkspace();
+            });
+
+            // Opções da Folha A4
+            [
+                pdfReportTitleInput,
+                pdfResponsibleNameInput,
+                pdfLayoutModeSelect,
+                pdfFooterNoteInput,
+                pdfOptBigAccount,
+                pdfOptVariation,
+                pdfOptCheckboxes,
+                pdfOptCompact
+            ].forEach(function (el) {
+                el.addEventListener('input', function () {
+                    if (activeTab === 'pdf') renderFolhaA4(getPrintableAccounts());
+                });
+                el.addEventListener('change', function () {
+                    if (activeTab === 'pdf') renderFolhaA4(getPrintableAccounts());
+                });
+            });
+
+            pdfPrintBtn.addEventListener('click', function () {
+                renderFolhaA4(getPrintableAccounts());
+                window.print();
+            });
+
+            pdfCopyWhatsappBtn.addEventListener('click', copySummaryToWhatsApp);
+
+            exportJsonBtn.addEventListener('click', exportAccountsJson);
+            importJsonInput.addEventListener('change', function (e) {
+                const file = e.target.files && e.target.files[0];
+                if (file) {
+                    const doImport = function () { importAccountsJson(file); };
+                    if (accounts.length > 0) {
+                        openConfirmModal('Importar backup', 'Isso vai SUBSTITUIR as ' + accounts.length + ' contas atuais. Deseja continuar? (Dica: exporte um Backup antes.)', doImport);
+                    } else {
+                        doImport();
+                    }
+                    e.target.value = '';
+                }
+            });
+
+            // Imprimir de qualquer aba: renderiza a folha e dá nome ao arquivo
+            let titleBeforePrint = document.title;
+            window.addEventListener('beforeprint', function () {
+                renderFolhaA4(getPrintableAccounts());
+                titleBeforePrint = document.title;
+                document.title = 'Contas-' + getTodayISO();
+            });
+            window.addEventListener('afterprint', function () { document.title = titleBeforePrint; });
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') closeConfirmModal();
+            });
+
+            // Lembrar configurações do relatório
+            const SETTINGS_KEY = 'contaszap_pdf_settings_v1';
+            function saveSettings() {
+                try {
+                    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+                        title: pdfReportTitleInput.value, responsible: pdfResponsibleNameInput.value,
+                        layout: pdfLayoutModeSelect.value, note: pdfFooterNoteInput.value,
+                        big: pdfOptBigAccount.checked, variation: pdfOptVariation.checked,
+                        checkboxes: pdfOptCheckboxes.checked, compact: pdfOptCompact.checked
+                    }));
+                } catch (err) { /* ignora */ }
+            }
+            function loadSettings() {
+                try {
+                    const st = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+                    if (!st) return;
+                    pdfReportTitleInput.value = st.title || pdfReportTitleInput.value;
+                    pdfResponsibleNameInput.value = st.responsible !== undefined ? st.responsible : pdfResponsibleNameInput.value;
+                    if (st.layout) pdfLayoutModeSelect.value = st.layout;
+                    pdfFooterNoteInput.value = st.note || '';
+                    pdfOptBigAccount.checked = st.big !== false;
+                    pdfOptVariation.checked = st.variation !== false;
+                    pdfOptCheckboxes.checked = st.checkboxes !== false;
+                    pdfOptCompact.checked = Boolean(st.compact);
+                } catch (err) { /* ignora */ }
+            }
+            [pdfReportTitleInput, pdfResponsibleNameInput, pdfLayoutModeSelect, pdfFooterNoteInput, pdfOptBigAccount, pdfOptVariation, pdfOptCheckboxes, pdfOptCompact].forEach(function (el) {
+                el.addEventListener('input', saveSettings);
+                el.addEventListener('change', saveSettings);
+            });
+
+            // Inicialização
+            paymentDateInput.value = getTodayISO();
+            loadSettings();
+            loadFromStorage();
+            updateVariationHighlight();
+            renderRecentAccounts();
+            updateBottomSummary();
+        })();
+    </script>
+</body>
+</html>
