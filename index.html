@@ -4,14 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ContasZap PDF — Contas WhatsApp &amp; Relatório A4</title>
-    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        @page { size: A4; margin: 8mm; }
         @media print {
-            * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            thead { display: table-header-group; }
-            .bank-group-block > div:first-child,
-            .date-group-block > div:first-child { break-after: avoid; }
             .no-print {
                 display: none !important;
             }
@@ -47,8 +42,8 @@
             }
             .bank-group-block,
             .date-group-block {
-                break-inside: auto;
-                page-break-inside: auto;
+                break-inside: avoid;
+                page-break-inside: avoid;
             }
             tr {
                 break-inside: avoid;
@@ -90,7 +85,7 @@
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-none">ContasZap PDF</h1>
                         <span class="text-[11px] font-bold uppercase tracking-wider bg-emerald-900/60 text-emerald-100 px-2 py-0.5 rounded-full border border-emerald-400/30">
-                            Brasil • Caixa • Bradesco
+                            Contas &amp; Relatório A4
                         </span>
                     </div>
                     <p class="text-xs sm:text-sm text-emerald-100 mt-1">
@@ -147,12 +142,23 @@
                         Colar Mensagem do WhatsApp (Preenchimento Automático)
                     </h2>
                     <p class="text-xs text-emerald-800 mt-0.5">
-                        Cole o texto enviado no WhatsApp para tentar preencher banco, variação/operação, agência, valor e conta automaticamente.
+                        Cole o texto enviado no WhatsApp ou envie/tire uma foto para preencher banco, variação/operação, agência, valor e conta automaticamente.
                     </p>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <button type="button" id="clear-wa-btn" class="text-xs font-bold text-slate-600 hover:text-slate-900 bg-white border border-slate-300 px-3 py-1.5 rounded-lg transition">
-                        Limpar Texto
+                        Limpar Tudo
+                    </button>
+                    <label for="whatsapp-photo-input" class="cursor-pointer text-xs font-extrabold text-emerald-900 bg-white hover:bg-emerald-100 border border-emerald-400 px-3 py-1.5 rounded-lg shadow-sm transition flex items-center gap-1.5">
+                        <svg class="w-4 h-4 text-emerald-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        <span>Escolher Foto</span>
+                    </label>
+                    <input type="file" id="whatsapp-photo-input" accept="image/*" capture="environment" class="hidden" />
+                    <button type="button" id="extract-photo-btn" disabled class="text-xs font-extrabold text-white bg-slate-800 hover:bg-slate-900 disabled:opacity-45 disabled:cursor-not-allowed px-3.5 py-1.5 rounded-lg shadow-sm transition flex items-center gap-1.5">
+                        <span id="extract-photo-label">Transferir da Foto</span>
                     </button>
                     <button type="button" id="parse-wa-btn" class="text-xs font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 rounded-lg shadow-sm transition">
                         Preencher Campos
@@ -160,6 +166,22 @@
                 </div>
             </div>
             <textarea id="whatsapp-raw-input" rows="2" placeholder="Ex.: João Silva - Banco do Brasil Ag 1234-5 Conta 55667-8 Var 51 - R$ 1.250,00" class="w-full rounded-xl border border-emerald-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+
+            <!-- Prévia e remoção da foto selecionada -->
+            <div id="photo-preview-box" class="hidden mt-3 p-3 rounded-xl bg-white border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <img id="whatsapp-photo-preview" src="" alt="Prévia da foto selecionada" class="w-16 h-16 rounded-lg object-cover border border-slate-200 shrink-0" />
+                    <div class="min-w-0">
+                        <p id="whatsapp-photo-name" class="text-xs font-extrabold text-slate-900 truncate"></p>
+                        <p id="whatsapp-photo-status" class="text-[11px] text-emerald-700 font-semibold mt-0.5">
+                            Pronta para transcrever e transferir os dados para os campos.
+                        </p>
+                    </div>
+                </div>
+                <button type="button" id="remove-photo-btn" class="text-xs font-bold text-rose-700 hover:text-rose-900 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1.5 rounded-lg transition self-end sm:self-center shrink-0">
+                    Remover Foto
+                </button>
+            </div>
         </section>
 
         <!-- Formulário de Cadastro / Edição -->
@@ -187,54 +209,15 @@
 
                     <div>
                         <label for="account-number" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
-                            Titular / Número da Conta *
+                            Titular *
                         </label>
-                        <input type="text" id="account-number" required placeholder="Ex.: Maria das Graças • Ag 0451 / CC 98765-4" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
-                    </div>
-                </div>
-
-                <!-- Banco + Atalhos Prioritários (BB, Caixa, Bradesco, Outro) -->
-                <div class="space-y-2">
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div class="sm:col-span-2">
-                            <label for="bank-name" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
-                                Banco *
+                        <input type="text" id="account-number" required placeholder="Ex.: Maria das Graças" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
+                        <div class="mt-2.5">
+                            <label for="account-bank-number" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
+                                Número da Conta
                             </label>
-                            <input type="text" id="bank-name" required list="bank-suggestions" placeholder="Ex.: Banco do Brasil, Caixa ou Bradesco" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
-                            <datalist id="bank-suggestions">
-                                <option value="Banco do Brasil"></option>
-                                <option value="Caixa"></option>
-                                <option value="Bradesco"></option>
-                                <option value="Nubank"></option>
-                                <option value="Itaú"></option>
-                                <option value="Santander"></option>
-                                <option value="Inter"></option>
-                                <option value="Sicoob"></option>
-                                <option value="Sicredi"></option>
-                            </datalist>
+                            <input type="text" id="account-bank-number" placeholder="Ex.: CC 98765-4 ou Poupança 12345-6" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
                         </div>
-
-                        <div>
-                            <label for="agency-number" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
-                                Agência (Opcional)
-                            </label>
-                            <input type="text" id="agency-number" placeholder="Ex.: 1234-5" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
-                        </div>
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-2 pt-0.5">
-                        <button type="button" data-bank="Banco do Brasil" class="quick-bank-btn text-xs font-extrabold px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 shadow-sm transition">
-                            Banco do Brasil
-                        </button>
-                        <button type="button" data-bank="Caixa" class="quick-bank-btn text-xs font-extrabold px-3.5 py-2 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-950 border border-blue-300 shadow-sm transition">
-                            Caixa
-                        </button>
-                        <button type="button" data-bank="Bradesco" class="quick-bank-btn text-xs font-extrabold px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-950 border border-rose-300 shadow-sm transition">
-                            Bradesco
-                        </button>
-                        <button type="button" data-bank="" id="quick-bank-other-btn" class="quick-bank-btn text-xs font-bold px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition">
-                            Outro / Manual
-                        </button>
                     </div>
                 </div>
 
@@ -244,27 +227,7 @@
                         <label for="account-variation" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
                             Variação / Operação
                         </label>
-                        <input type="text" id="account-variation" placeholder="Ex.: Var. 51, Op. 013, CC" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
-                        <div id="variation-shortcuts" class="flex flex-wrap gap-1.5 mt-2">
-                            <button type="button" data-var="Var. 51" class="quick-var-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 transition">
-                                Var. 51 (BB Poupança)
-                            </button>
-                            <button type="button" data-var="Var. 01" class="quick-var-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 transition">
-                                Var. 01 (BB Corrente)
-                            </button>
-                            <button type="button" data-var="Op. 013" class="quick-var-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-950 border border-blue-300 transition">
-                                Op. 013 (Caixa)
-                            </button>
-                            <button type="button" data-var="Op. 001" class="quick-var-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-950 border border-blue-300 transition">
-                                Op. 001 (Caixa)
-                            </button>
-                            <button type="button" data-var="Op. 1288" class="quick-var-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-950 border border-blue-300 transition">
-                                Op. 1288 (Caixa)
-                            </button>
-                            <button type="button" data-var="CC" class="quick-var-btn text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-950 border border-rose-300 transition">
-                                CC (Bradesco)
-                            </button>
-                        </div>
+                        <input type="text" id="account-variation" placeholder="" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
                     </div>
 
                     <div>
@@ -488,9 +451,12 @@
 
                     <div>
                         <label for="pdf-footer-note" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1">
-                            Observação no Topo / Nota
+                            Observações (Banco • Tipo de Conta • Agência • Operação • Conta • Valor)
                         </label>
-                        <input type="text" id="pdf-footer-note" placeholder="Ex.: Conferir variação antes de transferir" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                        <input type="text" id="pdf-footer-note" value="Banco • Tipo de Conta • Agência • Operação • Conta • Valor" placeholder="Banco • Tipo de Conta • Agência • Operação • Conta • Valor" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                        <p class="text-[11px] font-bold text-slate-600 mt-1">
+                            Ordem: Banco • Tipo de Conta • Agência • Operação • Conta • Valor
+                        </p>
                     </div>
                 </div>
 
@@ -581,8 +547,8 @@
         (function () {
             'use strict';
 
-            const STORAGE_KEY = 'contaszap_pdf_accounts_v2';
-            const PRINT_BANKS_KEY = 'contaszap_pdf_print_banks_v1';
+            const STORAGE_KEY = 'contaszap_pdf_accounts_v3';
+            const PRINT_BANKS_KEY = 'contaszap_pdf_print_banks_v2';
 
             let accounts = [];
             let selectedPrintBanks = new Set();
@@ -604,13 +570,25 @@
             const whatsappRawInput = document.getElementById('whatsapp-raw-input');
             const parseWaBtn = document.getElementById('parse-wa-btn');
             const clearWaBtn = document.getElementById('clear-wa-btn');
+            const whatsappPhotoInput = document.getElementById('whatsapp-photo-input');
+            const extractPhotoBtn = document.getElementById('extract-photo-btn');
+            const extractPhotoLabel = document.getElementById('extract-photo-label');
+            const photoPreviewBox = document.getElementById('photo-preview-box');
+            const whatsappPhotoPreview = document.getElementById('whatsapp-photo-preview');
+            const whatsappPhotoName = document.getElementById('whatsapp-photo-name');
+            const whatsappPhotoStatus = document.getElementById('whatsapp-photo-status');
+            const removePhotoBtn = document.getElementById('remove-photo-btn');
 
+            let selectedPhotoBase64 = '';
+            let selectedPhotoMimeType = 'image/jpeg';
+            let isExtractingPhoto = false;
             const accountForm = document.getElementById('account-form');
             const editingIdInput = document.getElementById('editing-id');
             const formTitle = document.getElementById('form-title');
             const editBadge = document.getElementById('edit-badge');
             const whatsappNameInput = document.getElementById('whatsapp-name');
             const accountNumberInput = document.getElementById('account-number');
+            const accountBankNumberInput = document.getElementById('account-bank-number');
             const bankNameInput = document.getElementById('bank-name');
             const agencyNumberInput = document.getElementById('agency-number');
             const variationBox = document.getElementById('variation-box');
@@ -726,26 +704,6 @@
                     .replace(/'/g, '&#39;');
             }
 
-            function foldText(str) {
-                return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
-            }
-
-            function canonicalOtherBank(name) {
-                const f = foldText(name).replace(/^banco /, '');
-                const known = { nubank: 'Nubank', itau: 'Itaú', santander: 'Santander', inter: 'Inter', sicoob: 'Sicoob', sicredi: 'Sicredi' };
-                return known[f] || name;
-            }
-
-            function findDuplicate(c) {
-                const cents = Math.round((Number(c.amount) || 0) * 100);
-                return accounts.find(function (a) {
-                    return a.id !== c.id && a.date === c.date &&
-                        Math.round((Number(a.amount) || 0) * 100) === cents &&
-                        normalizeBankName(a.bankName) === normalizeBankName(c.bankName) &&
-                        foldText(a.accountNumber) === foldText(c.accountNumber);
-                });
-            }
-
             function normalizeBankName(rawBank) {
                 const trimmed = (rawBank || '').trim().replace(/\s+/g, ' ');
                 if (!trimmed) return 'Banco não informado';
@@ -759,7 +717,7 @@
                 if (lower === 'bradesco' || lower.includes('bradesco')) {
                     return 'Bradesco';
                 }
-                return canonicalOtherBank(trimmed);
+                return trimmed;
             }
 
             function bankPriorityRank(bankName) {
@@ -832,51 +790,13 @@
                 if (e.target === confirmModal) closeConfirmModal();
             });
 
-            // Dados iniciais apenas se não existir histórico salvo
-            function getSeedAccounts() {
-                const today = getTodayISO();
-                return [
-                    {
-                        id: generateId(),
-                        whatsappName: 'Carlos Henrique (WhatsApp)',
-                        accountNumber: 'Carlos Henrique • Ag 1420-9 / CC 44821-0',
-                        bankName: 'Banco do Brasil',
-                        agency: '1420-9',
-                        variation: 'Var. 51',
-                        amount: 850.00,
-                        date: today,
-                        note: 'Poupança BB',
-                        selected: true
-                    },
-                    {
-                        id: generateId(),
-                        whatsappName: 'Ana Paula (WhatsApp)',
-                        accountNumber: 'Ana Paula Silva • Ag 0892 / Conta 0019283-4',
-                        bankName: 'Caixa',
-                        agency: '0892',
-                        variation: 'Op. 013',
-                        amount: 420.50,
-                        date: today,
-                        note: 'Operação 013',
-                        selected: true
-                    },
-                    {
-                        id: generateId(),
-                        whatsappName: 'Mercado São José (WhatsApp)',
-                        accountNumber: 'Mercado São José LTDA • Ag 2310 / CC 0105432-1',
-                        bankName: 'Bradesco',
-                        agency: '2310',
-                        variation: 'CC',
-                        amount: 1390.00,
-                        date: today,
-                        note: 'Pagamento do dia',
-                        selected: true
-                    }
-                ];
-            }
-
             function loadFromStorage() {
                 try {
+                    // Limpa chaves antigas que possam conter exemplos anteriores
+                    ['contaszap_pdf_accounts_v1', 'contaszap_pdf_accounts_v2', 'contaszap_pdf_print_banks_v1'].forEach(function (oldKey) {
+                        try { localStorage.removeItem(oldKey); } catch (_) {}
+                    });
+
                     const raw = localStorage.getItem(STORAGE_KEY);
                     if (raw === null) {
                         accounts = [];
@@ -884,20 +804,26 @@
                     } else {
                         const parsed = JSON.parse(raw);
                         if (Array.isArray(parsed)) {
-                            accounts = parsed.map(function (item) {
-                                return {
-                                    id: item.id || generateId(),
-                                    whatsappName: String(item.whatsappName || '').trim(),
-                                    accountNumber: String(item.accountNumber || '').trim(),
-                                    bankName: normalizeBankName(item.bankName || ''),
-                                    agency: String(item.agency || '').trim(),
-                                    variation: String(item.variation || '').trim(),
-                                    amount: Number(item.amount) || 0,
-                                    date: String(item.date || getTodayISO()).trim(),
-                                    note: String(item.note || '').trim(),
-                                    selected: Boolean(item.selected)
-                                };
-                            });
+                            accounts = parsed
+                                .filter(function (item) {
+                                    const txt = ((item && item.whatsappName) || '') + ' ' + ((item && item.accountNumber) || '');
+                                    return !txt.toLowerCase().includes('exemplo');
+                                })
+                                .map(function (item) {
+                                    return {
+                                        id: item.id || generateId(),
+                                        whatsappName: String(item.whatsappName || '').trim(),
+                                        accountNumber: String(item.accountNumber || '').trim(),
+                                        accountBankNumber: String(item.accountBankNumber || '').trim(),
+                                        bankName: normalizeBankName(item.bankName || ''),
+                                        agency: String(item.agency || '').trim(),
+                                        variation: String(item.variation || '').trim(),
+                                        amount: Number(item.amount) || 0,
+                                        date: String(item.date || getTodayISO()).trim(),
+                                        note: String(item.note || '').trim(),
+                                        selected: Boolean(item.selected)
+                                    };
+                                });
                         } else {
                             accounts = [];
                         }
@@ -954,7 +880,7 @@
 
             // Destaque visual da Variação / Operação conforme o banco
             function updateVariationHighlight() {
-                const val = (bankNameInput.value || '').toLowerCase();
+                const val = ((bankNameInput && bankNameInput.value) || '').toLowerCase();
                 const isBB = val.includes('brasil') || val === 'bb';
                 const isCaixa = val.includes('caixa') || val === 'cef';
                 const isBradesco = val.includes('bradesco');
@@ -1005,7 +931,7 @@
                 const bankFilter = filterBankSelect.value;
                 const startDate = filterDateStartInput.value;
                 const endDate = filterDateEndInput.value;
-                const search = foldText(filterSearchInput.value || '');
+                const search = (filterSearchInput.value || '').trim().toLowerCase();
 
                 return accounts.filter(function (acc) {
                     const normBank = normalizeBankName(acc.bankName);
@@ -1026,9 +952,8 @@
                             acc.agency,
                             acc.variation,
                             acc.note,
-                            formatCurrencyBRL(acc.amount),
-                            (Number(acc.amount) || 0).toFixed(2).replace('.', ',')
-                        ].map(foldText).join(' ');
+                            formatCurrencyBRL(acc.amount)
+                        ].join(' ').toLowerCase();
                         if (!haystack.includes(search)) {
                             return false;
                         }
@@ -1069,6 +994,7 @@
                         ? '<span class="inline-flex items-center text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-amber-100 text-amber-950 border border-amber-300">' + escapeHtml(acc.variation) + '</span>'
                         : '';
                     const agencyText = acc.agency ? ' • Ag. ' + escapeHtml(acc.agency) : '';
+                    const bankAccText = acc.accountBankNumber ? ' • Conta: ' + escapeHtml(acc.accountBankNumber) : '';
                     const noteText = acc.note ? '<p class="text-xs text-slate-500 mt-1">Obs.: ' + escapeHtml(acc.note) + '</p>' : '';
 
                     return (
@@ -1080,7 +1006,7 @@
                         varBadge +
                         '<span class="text-xs font-semibold text-slate-500">' + escapeHtml(formatDateBR(acc.date)) + '</span>' +
                         '</div>' +
-                        '<p class="text-xs sm:text-sm font-bold text-slate-700 mt-1 break-words">' + escapeHtml(acc.accountNumber) + agencyText + '</p>' +
+                        '<p class="text-xs sm:text-sm font-bold text-slate-700 mt-1 break-words">' + escapeHtml(acc.accountNumber) + bankAccText + agencyText + '</p>' +
                         noteText +
                         '</div>' +
                         '<div class="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/70">' +
@@ -1185,6 +1111,7 @@
                         '</div>' +
                         '<p class="text-xs sm:text-sm font-bold text-slate-700 mt-1 break-words">' +
                         escapeHtml(acc.accountNumber) +
+                        (acc.accountBankNumber ? ' • Conta: ' + escapeHtml(acc.accountBankNumber) : '') +
                         (acc.agency ? ' • Ag. ' + escapeHtml(acc.agency) : '') +
                         '</p>' +
                         (acc.note ? '<p class="text-xs text-slate-500 mt-0.5">Obs.: ' + escapeHtml(acc.note) + '</p>' : '') +
@@ -1264,12 +1191,6 @@
 
                 function buildRowHtml(item, showBankColumn) {
                     const normBank = normalizeBankName(item.bankName);
-                    const varInline = (showVariation && item.variation)
-                        ? ' <span class="inline-block ml-1.5 px-2 py-0.5 rounded bg-amber-100 border border-amber-400 text-slate-950 font-black ' + (bigAccount ? 'text-xs sm:text-sm' : 'text-[11px]') + '">[' + escapeHtml(item.variation) + ']</span>'
-                        : '';
-                    const agencyPart = item.agency ? ' <span class="font-bold text-slate-700">(Ag. ' + escapeHtml(item.agency) + ')</span>' : '';
-                    const notePart = item.note ? '<div class="text-[11px] font-semibold text-slate-600 mt-0.5">Obs.: ' + escapeHtml(item.note) + '</div>' : '';
-
                     const checkCell = showCheckboxes
                         ? '<td class="' + cellPad + ' align-top w-8 text-center"><span class="inline-block w-4 h-4 border-2 border-slate-800 rounded-sm mt-0.5"></span></td>'
                         : '';
@@ -1278,6 +1199,13 @@
                         ? '<td class="' + cellPad + ' align-top text-xs font-extrabold text-slate-800 whitespace-nowrap">' + escapeHtml(normBank) + '</td>'
                         : '';
 
+                    const detailsLine = [
+                        item.accountNumber ? 'Titular: ' + item.accountNumber : '',
+                        item.accountBankNumber ? 'Conta: ' + item.accountBankNumber : '',
+                        item.agency ? 'Ag.: ' + item.agency : '',
+                        showVariation && item.variation ? item.variation : ''
+                    ].filter(Boolean).join(' • ');
+
                     return (
                         '<tr class="border-b border-slate-200">' +
                         checkCell +
@@ -1285,8 +1213,7 @@
                         bankCell +
                         '<td class="' + cellPad + ' align-top">' +
                         '<div class="' + nameClass + ' leading-snug">' + escapeHtml(item.whatsappName) + '</div>' +
-                        '<div class="' + accountClass + ' leading-snug mt-0.5 break-words">' + escapeHtml(item.accountNumber) + agencyPart + varInline + '</div>' +
-                        notePart +
+                        (detailsLine ? '<div class="' + accountClass + ' mt-0.5 leading-snug">' + escapeHtml(detailsLine) + '</div>' : '') +
                         '</td>' +
                         '<td class="' + cellPad + ' align-top text-right ' + valueClass + '">' + escapeHtml(formatCurrencyBRL(item.amount)) + '</td>' +
                         '</tr>'
@@ -1473,8 +1400,9 @@
 
                 whatsappNameInput.value = '';
                 accountNumberInput.value = '';
-                bankNameInput.value = '';
-                agencyNumberInput.value = '';
+                accountBankNumberInput.value = '';
+                if (bankNameInput) bankNameInput.value = '';
+                if (agencyNumberInput) agencyNumberInput.value = '';
                 accountVariationInput.value = '';
                 amountInput.value = '';
                 paymentDateInput.value = getTodayISO();
@@ -1494,8 +1422,9 @@
 
                 whatsappNameInput.value = found.whatsappName;
                 accountNumberInput.value = found.accountNumber;
-                bankNameInput.value = found.bankName;
-                agencyNumberInput.value = found.agency || '';
+                accountBankNumberInput.value = found.accountBankNumber || '';
+                if (bankNameInput) bankNameInput.value = found.bankName;
+                if (agencyNumberInput) agencyNumberInput.value = found.agency || '';
                 accountVariationInput.value = found.variation || '';
                 amountInput.value = formatMaskFromCents(Math.round((Number(found.amount) || 0) * 100));
                 paymentDateInput.value = found.date || getTodayISO();
@@ -1513,6 +1442,7 @@
                     id: generateId(),
                     whatsappName: found.whatsappName,
                     accountNumber: found.accountNumber,
+                    accountBankNumber: found.accountBankNumber || '',
                     bankName: normalizeBankName(found.bankName),
                     agency: found.agency || '',
                     variation: found.variation || '',
@@ -1531,40 +1461,359 @@
             }
 
             function deleteAccount(id) {
-                const found = accounts.find(function (a) { return a.id === id; });
-                if (!found) return;
+                const targetId = String(id || '').trim();
+                const found = accounts.find(function (a) { return String(a.id) === targetId; });
+                if (!found) {
+                    showToast('Conta não encontrada para excluir.', 'warning');
+                    return;
+                }
 
                 openConfirmModal(
                     'Excluir conta',
                     'Deseja excluir a conta de "' + found.whatsappName + '" (' + formatCurrencyBRL(found.amount) + ')?',
                     function () {
-                        accounts = accounts.filter(function (a) { return a.id !== id; });
+                        accounts = accounts.filter(function (a) { return String(a.id) !== targetId; });
                         syncPrintBanksWithAccounts(false);
                         saveToStorage();
-                        renderRecentAccounts();
-                        if (activeTab === 'pdf') {
-                            renderPdfWorkspace();
-                        } else {
-                            updateBottomSummary();
+                        if (editingIdInput.value === targetId) {
+                            resetForm();
                         }
-                        showToast('Conta excluída.', 'success');
+                        renderRecentAccounts();
+                        renderPdfWorkspace();
+                        showToast('Conta excluída com sucesso!', 'success');
                     }
                 );
             }
 
             // Parser de mensagem colada do WhatsApp
-            function parseMoneyText(raw) {
-                let c = String(raw || '').replace(/\s/g, '');
-                const lastComma = c.lastIndexOf(',');
-                const lastDot = c.lastIndexOf('.');
-                if (lastComma > -1 && lastDot > -1) {
-                    c = lastComma > lastDot ? c.replace(/\./g, '').replace(',', '.') : c.replace(/,/g, '');
-                } else if (lastComma > -1) {
-                    c = c.replace(/\./g, '').replace(',', '.');
-                } else if (/^\d{1,3}(\.\d{3})+$/.test(c)) {
-                    c = c.replace(/\./g, '');
+            function applyExtractedFields(data, overwriteExisting) {
+                if (!data || typeof data !== 'object') return;
+                const shouldOverwrite = Boolean(overwriteExisting);
+
+                if (data.whatsappName && (shouldOverwrite || !whatsappNameInput.value.trim())) {
+                    whatsappNameInput.value = String(data.whatsappName).trim();
                 }
-                return parseFloat(c);
+                if (data.accountNumber && (shouldOverwrite || !accountNumberInput.value.trim())) {
+                    accountNumberInput.value = String(data.accountNumber).trim();
+                }
+                if (data.accountBankNumber && (shouldOverwrite || !accountBankNumberInput.value.trim())) {
+                    accountBankNumberInput.value = String(data.accountBankNumber).trim();
+                }
+                if (data.bankName && bankNameInput && (shouldOverwrite || !bankNameInput.value.trim())) {
+                    bankNameInput.value = normalizeBankName(String(data.bankName).trim());
+                }
+                if (data.agency && agencyNumberInput && (shouldOverwrite || !agencyNumberInput.value.trim())) {
+                    agencyNumberInput.value = String(data.agency).trim();
+                }
+                if (data.variation && (shouldOverwrite || !accountVariationInput.value.trim())) {
+                    accountVariationInput.value = String(data.variation).trim();
+                }
+                if (typeof data.amount === 'number' && !isNaN(data.amount) && data.amount > 0 && (shouldOverwrite || !amountInput.value.trim())) {
+                    amountInput.value = formatMaskFromCents(Math.round(data.amount * 100));
+                } else if (typeof data.amountText === 'string' && data.amountText.trim() && (shouldOverwrite || !amountInput.value.trim())) {
+                    const cleanNum = data.amountText.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.');
+                    const parsedVal = parseFloat(cleanNum);
+                    if (!isNaN(parsedVal) && parsedVal > 0) {
+                        amountInput.value = formatMaskFromCents(Math.round(parsedVal * 100));
+                    }
+                }
+                if (data.note && (shouldOverwrite || !accountNoteInput.value.trim())) {
+                    accountNoteInput.value = String(data.note).trim();
+                }
+                updateVariationHighlight();
+            }
+
+            function buildTranscriptionFromData(data) {
+                if (!data || typeof data !== 'object') return '';
+                if (data.transcription && String(data.transcription).trim()) {
+                    return String(data.transcription).trim();
+                }
+                const lines = [];
+                if (data.whatsappName) lines.push('Nome / Contato: ' + String(data.whatsappName).trim());
+                if (data.accountNumber) lines.push('Titular: ' + String(data.accountNumber).trim());
+                if (data.bankName) lines.push('Banco: ' + normalizeBankName(String(data.bankName).trim()));
+                if (data.agency) lines.push('Agência: ' + String(data.agency).trim());
+                if (data.variation) lines.push('Variação / Operação: ' + String(data.variation).trim());
+                if (data.accountBankNumber) lines.push('Conta: ' + String(data.accountBankNumber).trim());
+                if (typeof data.amount === 'number' && !isNaN(data.amount) && data.amount > 0) {
+                    lines.push('Valor: ' + formatCurrencyBRL(data.amount));
+                }
+                if (data.note) lines.push('Observação: ' + String(data.note).trim());
+                return lines.join('\n');
+            }
+
+            function clearSelectedPhoto() {
+                selectedPhotoBase64 = '';
+                selectedPhotoMimeType = 'image/jpeg';
+                whatsappPhotoInput.value = '';
+                whatsappPhotoPreview.src = '';
+                whatsappPhotoName.textContent = '';
+                whatsappPhotoStatus.textContent = 'Pronta para transcrever e transferir os dados para os campos.';
+                photoPreviewBox.classList.add('hidden');
+                extractPhotoBtn.disabled = true;
+            }
+
+            // Redimensiona imagens grandes para evitar payload excessivo na requisição
+            function prepareImageForApi(dataUrl, fallbackMimeType) {
+                return new Promise(function (resolve) {
+                    const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+                    const rawMime = (match && match[1]) || fallbackMimeType || 'image/jpeg';
+                    const rawBase64 = (match && match[2]) || '';
+
+                    const img = new Image();
+                    img.onload = function () {
+                        try {
+                            const maxSide = 1400;
+                            let width = img.naturalWidth || img.width || 800;
+                            let height = img.naturalHeight || img.height || 800;
+
+                            if (width > maxSide || height > maxSide) {
+                                if (width >= height) {
+                                    height = Math.round((height * maxSide) / width);
+                                    width = maxSide;
+                                } else {
+                                    width = Math.round((width * maxSide) / height);
+                                    height = maxSide;
+                                }
+                            }
+
+                            const canvas = document.createElement('canvas');
+                            canvas.width = width;
+                            canvas.height = height;
+                            const ctx = canvas.getContext('2d');
+                            if (!ctx) {
+                                resolve({ mimeType: rawMime, base64: rawBase64 });
+                                return;
+                            }
+                            ctx.drawImage(img, 0, 0, width, height);
+                            const outMime = rawMime === 'image/png' ? 'image/png' : 'image/jpeg';
+                            const resizedDataUrl = canvas.toDataURL(outMime, 0.85);
+                            const resizedMatch = resizedDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+                            if (resizedMatch) {
+                                resolve({ mimeType: resizedMatch[1], base64: resizedMatch[2] });
+                            } else {
+                                resolve({ mimeType: rawMime, base64: rawBase64 });
+                            }
+                        } catch (_) {
+                            resolve({ mimeType: rawMime, base64: rawBase64 });
+                        }
+                    };
+                    img.onerror = function () {
+                        resolve({ mimeType: rawMime, base64: rawBase64 });
+                    };
+                    img.src = dataUrl;
+                });
+            }
+
+            function handlePhotoFileSelection(file) {
+                if (!file) return;
+                if (!file.type || !file.type.startsWith('image/')) {
+                    showToast('Selecione um arquivo de imagem válido.', 'warning');
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = async function (ev) {
+                    const resultStr = String(ev.target && ev.target.result ? ev.target.result : '');
+                    const match = resultStr.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+                    if (!match) {
+                        showToast('Não foi possível ler a imagem selecionada.', 'error');
+                        return;
+                    }
+
+                    const prepared = await prepareImageForApi(resultStr, match[1]);
+                    selectedPhotoMimeType = prepared.mimeType;
+                    selectedPhotoBase64 = prepared.base64;
+                    whatsappPhotoPreview.src = resultStr;
+                    whatsappPhotoName.textContent = file.name || 'Imagem selecionada';
+                    whatsappPhotoStatus.textContent = 'Transcrevendo informações da foto automaticamente...';
+                    photoPreviewBox.classList.remove('hidden');
+                    extractPhotoBtn.disabled = false;
+                    extractInfoFromPhoto();
+                };
+                reader.onerror = function () {
+                    showToast('Erro ao carregar a foto.', 'error');
+                };
+                reader.readAsDataURL(file);
+            }
+
+            async function callGeminiWithRetry(payload, maxRetries) {
+                const apiKey = '';
+                const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=' + apiKey;
+                let delay = 1000;
+                let lastErrorMessage = 'Falha na comunicação com o serviço de transcrição.';
+
+                for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                    try {
+                        const response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (response.ok) {
+                            return response.json();
+                        }
+
+                        let detail = '';
+                        try {
+                            const errBody = await response.json();
+                            detail = (errBody && errBody.error && errBody.error.message) ? errBody.error.message : '';
+                        } catch (_) {}
+
+                        lastErrorMessage = detail
+                            ? detail + ' (código ' + response.status + ')'
+                            : 'Falha na API (código ' + response.status + ')';
+
+                        if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
+                            await new Promise(function (resolve) { setTimeout(resolve, delay); });
+                            delay *= 2;
+                            continue;
+                        }
+
+                        throw new Error(lastErrorMessage);
+                    } catch (err) {
+                        if (attempt < maxRetries && (err instanceof TypeError || /código (429|5\d\d)/.test(String(err.message || '')))) {
+                            await new Promise(function (resolve) { setTimeout(resolve, delay); });
+                            delay *= 2;
+                            continue;
+                        }
+                        throw new Error((err && err.message) || lastErrorMessage);
+                    }
+                }
+            }
+
+            function parseModelResponseText(rawText) {
+                const trimmed = String(rawText || '').trim();
+                if (!trimmed) {
+                    throw new Error('A resposta veio vazia.');
+                }
+
+                // Remove cercas markdown ```json ... ``` se existirem
+                const withoutFences = trimmed
+                    .replace(/^```(?:json)?\s*/i, '')
+                    .replace(/\s*```$/i, '')
+                    .trim();
+
+                try {
+                    return JSON.parse(withoutFences);
+                } catch (_) {
+                    const firstBrace = withoutFences.indexOf('{');
+                    const lastBrace = withoutFences.lastIndexOf('}');
+                    if (firstBrace !== -1 && lastBrace > firstBrace) {
+                        return JSON.parse(withoutFences.slice(firstBrace, lastBrace + 1));
+                    }
+                    return {
+                        transcription: trimmed
+                    };
+                }
+            }
+
+            async function extractInfoFromPhoto() {
+                if (!selectedPhotoBase64 || isExtractingPhoto) {
+                    showToast('Escolha ou tire uma foto primeiro.', 'warning');
+                    return;
+                }
+
+                isExtractingPhoto = true;
+                extractPhotoBtn.disabled = true;
+                extractPhotoLabel.textContent = 'Transcrevendo...';
+                whatsappPhotoStatus.textContent = 'Transcrevendo texto e dados bancários da imagem...';
+
+                try {
+                    const promptText =
+                        'Transcreva integralmente todo o texto visível nesta imagem (mensagem de WhatsApp, comprovante ou dados bancários) e extraia os campos estruturados da conta:\n' +
+                        '- transcription: transcrição completa e fiel de todo o texto escrito na imagem, preservando nomes, números, datas e valores\n' +
+                        '- whatsappName: nome do contato ou remetente se visível\n' +
+                        '- accountNumber: nome completo do titular da conta\n' +
+                        '- accountBankNumber: número da conta (com dígito, se houver)\n' +
+                        '- bankName: nome do banco (ex.: Banco do Brasil, Caixa, Bradesco ou outro)\n' +
+                        '- agency: número da agência\n' +
+                        '- variation: variação ou operação (ex.: Var. 51, Op. 013, CC)\n' +
+                        '- amount: valor numérico em reais (ex.: 1250.50)\n' +
+                        '- note: observação ou referência curta\n' +
+                        'Se algum campo não estiver visível na imagem, retorne string vazia ou 0.';
+
+                    const payload = {
+                        contents: [
+                            {
+                                role: 'user',
+                                parts: [
+                                    { text: promptText },
+                                    {
+                                        inlineData: {
+                                            mimeType: selectedPhotoMimeType,
+                                            data: selectedPhotoBase64
+                                        }
+                                    }
+                                ]
+                            }
+                        ],
+                        generationConfig: {
+                            responseMimeType: 'application/json',
+                            responseSchema: {
+                                type: 'OBJECT',
+                                properties: {
+                                    transcription: { type: 'STRING' },
+                                    whatsappName: { type: 'STRING' },
+                                    accountNumber: { type: 'STRING' },
+                                    accountBankNumber: { type: 'STRING' },
+                                    bankName: { type: 'STRING' },
+                                    agency: { type: 'STRING' },
+                                    variation: { type: 'STRING' },
+                                    amount: { type: 'NUMBER' },
+                                    note: { type: 'STRING' }
+                                },
+                                propertyOrdering: [
+                                    'transcription',
+                                    'whatsappName',
+                                    'accountNumber',
+                                    'accountBankNumber',
+                                    'bankName',
+                                    'agency',
+                                    'variation',
+                                    'amount',
+                                    'note'
+                                ]
+                            }
+                        }
+                    };
+
+                    const result = await callGeminiWithRetry(payload, 3);
+                    const candidate = result && result.candidates && result.candidates[0];
+                    const parts = candidate && candidate.content && candidate.content.parts;
+                    const textPart = Array.isArray(parts)
+                        ? parts.find(function (p) { return p && typeof p.text === 'string' && p.text.trim(); })
+                        : null;
+                    const rawJsonText = textPart ? textPart.text : '';
+
+                    if (!rawJsonText) {
+                        const finishReason = candidate && candidate.finishReason ? ' (' + candidate.finishReason + ')' : '';
+                        throw new Error('Não foi possível ler o texto da foto' + finishReason + '.');
+                    }
+
+                    const parsedData = parseModelResponseText(rawJsonText);
+                    const fullTranscript = buildTranscriptionFromData(parsedData);
+                    if (fullTranscript) {
+                        whatsappRawInput.value = fullTranscript;
+                    }
+                    applyExtractedFields(parsedData, true);
+                    if (fullTranscript && (!parsedData.whatsappName || !parsedData.accountNumber)) {
+                        parseWhatsAppMessage();
+                    }
+
+                    whatsappPhotoStatus.textContent = 'Transcrição concluída e campos preenchidos sem precisar digitar!';
+                    showToast('Foto transcrita e informações preenchidas automaticamente!', 'success');
+                } catch (err) {
+                    console.error('Erro ao transcrever foto:', err);
+                    const reason = (err && err.message) ? err.message : 'Falha ao ler a imagem.';
+                    whatsappPhotoStatus.textContent = 'Erro ao transcrever: ' + reason;
+                    showToast('Erro ao transcrever: ' + reason, 'error');
+                } finally {
+                    isExtractingPhoto = false;
+                    extractPhotoBtn.disabled = !selectedPhotoBase64;
+                    extractPhotoLabel.textContent = 'Transferir da Foto';
+                }
             }
 
             function parseWhatsAppMessage() {
@@ -1573,72 +1822,65 @@
                     showToast('Cole uma mensagem do WhatsApp primeiro.', 'warning');
                     return;
                 }
-                const folded = foldText(rawText);
 
-                if (!editingIdInput.value) {
-                    [whatsappNameInput, accountNumberInput, bankNameInput, agencyNumberInput, accountVariationInput, amountInput].forEach(function (el) { el.value = ''; });
-                }
+                const lower = rawText.toLowerCase();
 
-                // Banco
-                let bank = '';
-                if (/banco do brasil|\bbb\b/.test(folded)) bank = 'Banco do Brasil';
-                else if (/caixa|\bcef\b/.test(folded)) bank = 'Caixa';
-                else if (/bradesco/.test(folded)) bank = 'Bradesco';
-                else {
-                    [['nubank', 'Nubank'], ['itau', 'Itaú'], ['santander', 'Santander'], ['sicoob', 'Sicoob'], ['sicredi', 'Sicredi'], ['inter', 'Inter']].some(function (p) {
-                        if (new RegExp('\\b' + p[0] + '\\b').test(folded)) { bank = p[1]; return true; }
-                        return false;
-                    });
+                // 1. Detectar banco
+                if (bankNameInput) {
+                    if (lower.includes('banco do brasil') || /\bbb\b/.test(lower)) {
+                        bankNameInput.value = 'Banco do Brasil';
+                    } else if (lower.includes('caixa') || /\bcef\b/.test(lower)) {
+                        bankNameInput.value = 'Caixa';
+                    } else if (lower.includes('bradesco')) {
+                        bankNameInput.value = 'Bradesco';
+                    }
                 }
-                if (bank) bankNameInput.value = bank;
                 updateVariationHighlight();
 
-                // Variação / operação
-                const varMatch = rawText.match(/\b(?:var(?:ia[cç][aã]o)?|op(?:era[cç][aã]o)?)\.?\s*[:\-]?\s*(\d{1,4})\b/i);
-                if (varMatch) {
-                    accountVariationInput.value = (/^op/i.test(varMatch[0]) ? 'Op. ' : 'Var. ') + varMatch[1];
-                } else if (/\bcc\b/i.test(rawText) && (!bank || bank === 'Bradesco')) {
+                // 2. Detectar variação ou operação
+                const varMatch = rawText.match(/\b(?:var(?:ia[cç][aã]o)?|op(?:era[cç][aã]o)?)\.?\s*[:\-]?\s*([0-9]{1,4})\b/i);
+                if (varMatch && varMatch[1]) {
+                    const prefix = /op/i.test(varMatch[0]) ? 'Op. ' : 'Var. ';
+                    accountVariationInput.value = prefix + varMatch[1];
+                } else if (/\bcc\b/i.test(rawText) && !accountVariationInput.value.trim()) {
                     accountVariationInput.value = 'CC';
                 }
 
-                // Agência e conta
-                const agMatch = rawText.match(/\bag(?:[eê]ncia)?\b\.?\s*[:\-]?\s*(\d+(?:-?[\dxX])?)/i);
-                if (agMatch && !agencyNumberInput.value.trim()) agencyNumberInput.value = agMatch[1];
+                // 3. Detectar agência
+                const agMatch = rawText.match(/(?:ag(?:[eê]ncia)?\.?)\s*[:\-]?\s*([0-9]+-?[0-9xX]?)/i);
+                if (agMatch && agMatch[1] && agencyNumberInput && !agencyNumberInput.value.trim()) {
+                    agencyNumberInput.value = agMatch[1].trim();
+                }
 
-                const accMatch = rawText.match(/(?:\bconta(?:\s+(?:corrente|poupan[cç]a))?|\bc\/c|\bcc)\b\.?\s*[:\-]?\s*(\d[\d.]*(?:-[\dxX])?)/i);
-                const acc = accMatch ? accMatch[1].replace(/\.+$/, '') : '';
-
-                // Valor (aceita "R$ 1.250,00", "R$ 1250", "R$ 1.250")
-                const moneyMatch = rawText.match(/r\$\s*(\d[\d.,]*\d|\d)/i) || rawText.match(/\b(\d{1,3}(?:\.\d{3})*,\d{2})\b/);
-                let amountFound = false;
-                if (moneyMatch) {
-                    const v = parseMoneyText(moneyMatch[1]);
-                    if (!isNaN(v) && v > 0) {
-                        amountInput.value = formatMaskFromCents(Math.round(v * 100));
-                        amountFound = true;
+                // 4. Detectar valor em R$ ou decimal
+                const moneyMatch = rawText.match(/r\$\s*([0-9.]+,[0-9]{2}|[0-9]+(?:\.[0-9]{2})?)/i) ||
+                    rawText.match(/\b([0-9]{1,3}(?:\.[0-9]{3})*,[0-9]{2})\b/);
+                if (moneyMatch && moneyMatch[1]) {
+                    let cleanNum = moneyMatch[1].replace(/\s/g, '');
+                    if (cleanNum.includes(',')) {
+                        cleanNum = cleanNum.replace(/\./g, '').replace(',', '.');
+                    }
+                    const parsedVal = parseFloat(cleanNum);
+                    if (!isNaN(parsedVal) && parsedVal > 0) {
+                        amountInput.value = formatMaskFromCents(Math.round(parsedVal * 100));
                     }
                 }
 
-                // Nome: primeira linha, cortada no primeiro separador ou palavra-chave
-                const lines = rawText.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
-                const firstLine = lines[0] || '';
-                let name = firstLine.split(/\s+[-–—]\s+|[–—|•,;]|r\$|\b(?:banco|bb|caixa|cef|bradesco|ag(?:[eê]ncia)?|conta|cc|cpf|pix|var|op)\b/i)[0] || '';
-                name = name.replace(/^(?:nome|titular)\s*[:\-]\s*/i, '').replace(/[:\s\-–—]+$/, '').trim().slice(0, 60);
-                if (name && !whatsappNameInput.value.trim()) whatsappNameInput.value = name;
-
+                // 5. Detectar nome inicial / conta
+                const firstLine = rawText.split(/\r?\n/)[0].trim();
+                const nameCandidate = firstLine.split(/[–|•]/)[0].trim();
+                if (nameCandidate && nameCandidate.length <= 60 && !whatsappNameInput.value.trim()) {
+                    whatsappNameInput.value = nameCandidate;
+                }
                 if (!accountNumberInput.value.trim()) {
-                    accountNumberInput.value = acc ? (name ? name + ' • Conta ' + acc : 'Conta ' + acc) : firstLine.slice(0, 80);
+                    accountNumberInput.value = firstLine.slice(0, 80);
+                }
+                const accMatch = rawText.match(/(?:conta|c\/c|cc|poup(?:an[cç]a)?)\.?\s*[:\-]?\s*([0-9.\-xX]+)/i);
+                if (accMatch && accMatch[1] && !accountBankNumberInput.value.trim()) {
+                    accountBankNumberInput.value = accMatch[1].trim();
                 }
 
-                const missing = [];
-                if (!bankNameInput.value.trim()) missing.push('banco');
-                if (!amountFound) missing.push('valor');
-                if (!acc) missing.push('conta');
-                if (missing.length) {
-                    showToast('Preenchido, mas confira: ' + missing.join(', ') + ' não encontrado.', 'warning');
-                } else {
-                    showToast('Campos preenchidos! Confira antes de salvar.', 'success');
-                }
+                showToast('Campos preenchidos a partir da mensagem!', 'success');
             }
 
             // Copiar resumo para WhatsApp
@@ -1667,7 +1909,8 @@
                     bItems.forEach(function (it) {
                         const varStr = it.variation ? ' [' + it.variation + ']' : '';
                         const agStr = it.agency ? ' Ag ' + it.agency : '';
-                        lines.push('• ' + it.whatsappName + ' | ' + it.accountNumber + agStr + varStr + ' — *' + formatCurrencyBRL(it.amount) + '*');
+                        const accNumStr = it.accountBankNumber ? ' Conta ' + it.accountBankNumber : '';
+                        lines.push('• ' + it.whatsappName + ' | ' + it.accountNumber + accNumStr + agStr + varStr + ' — *' + formatCurrencyBRL(it.amount) + '*');
                     });
                     lines.push('');
                 });
@@ -1751,6 +1994,7 @@
                                 id: item.id || generateId(),
                                 whatsappName: String(item.whatsappName || '').trim(),
                                 accountNumber: String(item.accountNumber || '').trim(),
+                                accountBankNumber: String(item.accountBankNumber || '').trim(),
                                 bankName: normalizeBankName(item.bankName || ''),
                                 agency: String(item.agency || '').trim(),
                                 variation: String(item.variation || '').trim(),
@@ -1800,41 +2044,35 @@
             parseWaBtn.addEventListener('click', parseWhatsAppMessage);
             clearWaBtn.addEventListener('click', function () {
                 whatsappRawInput.value = '';
+                clearSelectedPhoto();
+            });
+            whatsappPhotoInput.addEventListener('change', function (e) {
+                const file = e.target.files && e.target.files[0];
+                if (file) {
+                    handlePhotoFileSelection(file);
+                }
+            });
+            extractPhotoBtn.addEventListener('click', extractInfoFromPhoto);
+            removePhotoBtn.addEventListener('click', function () {
+                clearSelectedPhoto();
+                showToast('Foto removida.', 'warning');
             });
 
             // Atalhos de banco
             document.querySelectorAll('.quick-bank-btn').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     const bank = btn.getAttribute('data-bank') || '';
-                    bankNameInput.value = bank;
-                    updateVariationHighlight();
-                    if (!bank) {
-                        bankNameInput.focus();
-                    } else if (!accountVariationInput.value.trim()) {
-                        if (bank === 'Banco do Brasil') accountVariationInput.value = 'Var. 51';
-                        else if (bank === 'Caixa') accountVariationInput.value = 'Op. 013';
-                        else if (bank === 'Bradesco') accountVariationInput.value = 'CC';
-                    }
-                });
-            });
-
-            bankNameInput.addEventListener('input', updateVariationHighlight);
-
-            // Atalhos de variação / operação
-            document.querySelectorAll('.quick-var-btn').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    const v = btn.getAttribute('data-var') || '';
-                    accountVariationInput.value = v;
-                    if (v.includes('Var.') && !bankNameInput.value.trim()) {
-                        bankNameInput.value = 'Banco do Brasil';
-                    } else if (v.includes('Op.') && !bankNameInput.value.trim()) {
-                        bankNameInput.value = 'Caixa';
-                    } else if (v === 'CC' && !bankNameInput.value.trim()) {
-                        bankNameInput.value = 'Bradesco';
+                    if (bankNameInput) {
+                        bankNameInput.value = bank;
+                        if (!bank) bankNameInput.focus();
                     }
                     updateVariationHighlight();
                 });
             });
+
+            if (bankNameInput) {
+                bankNameInput.addEventListener('input', updateVariationHighlight);
+            }
 
             // Máscara monetária em tempo real
             amountInput.addEventListener('input', function () {
@@ -1852,8 +2090,9 @@
 
                 const waName = (whatsappNameInput.value || '').trim();
                 const accNum = (accountNumberInput.value || '').trim();
-                const rawBank = (bankNameInput.value || '').trim();
-                const agency = (agencyNumberInput.value || '').trim();
+                const bankAccNum = (accountBankNumberInput.value || '').trim();
+                const rawBank = (bankNameInput ? bankNameInput.value : '') || accountVariationInput.value || 'Banco não informado';
+                const agency = (agencyNumberInput ? agencyNumberInput.value : '').trim();
                 const variation = (accountVariationInput.value || '').trim();
                 const amountVal = parseAmountInputToNumber(amountInput.value);
                 const dateVal = (paymentDateInput.value || '').trim() || getTodayISO();
@@ -1865,13 +2104,8 @@
                     return;
                 }
                 if (!accNum) {
-                    showToast('Informe o Titular / Número da Conta.', 'warning');
+                    showToast('Informe o Titular.', 'warning');
                     accountNumberInput.focus();
-                    return;
-                }
-                if (!rawBank) {
-                    showToast('Informe ou selecione o Banco.', 'warning');
-                    bankNameInput.focus();
                     return;
                 }
                 if (amountVal <= 0) {
@@ -1880,7 +2114,7 @@
                     return;
                 }
 
-                const normalizedBank = normalizeBankName(rawBank);
+                const normalizedBank = normalizeBankName(rawBank.trim());
                 const existingId = editingIdInput.value;
 
                 if (existingId) {
@@ -1890,6 +2124,7 @@
                             id: existingId,
                             whatsappName: waName,
                             accountNumber: accNum,
+                            accountBankNumber: bankAccNum,
                             bankName: normalizedBank,
                             agency: agency,
                             variation: variation,
@@ -1912,6 +2147,7 @@
                     id: generateId(),
                     whatsappName: waName,
                     accountNumber: accNum,
+                    accountBankNumber: bankAccNum,
                     bankName: normalizedBank,
                     agency: agency,
                     variation: variation,
@@ -1921,7 +2157,6 @@
                     selected: true
                 };
 
-                const commitNew = function () {
                 accounts.unshift(newItem);
                 selectedPrintBanks.add(normalizedBank);
                 saveToStorage();
@@ -1929,15 +2164,6 @@
                 renderRecentAccounts();
                 updateBottomSummary();
                 showToast('Conta salva com sucesso!', 'success');
-                };
-                const dup = findDuplicate(newItem);
-                if (dup) {
-                    openConfirmModal('Possível conta duplicada',
-                        'Já existe uma conta igual (' + dup.whatsappName + ', ' + formatCurrencyBRL(dup.amount) + ', ' + formatDateBR(dup.date) + '). Salvar mesmo assim?',
-                        commitNew);
-                } else {
-                    commitNew();
-                }
             });
 
             cancelEditBtn.addEventListener('click', resetForm);
@@ -1956,11 +2182,7 @@
                         saveToStorage();
                         resetForm();
                         renderRecentAccounts();
-                        if (activeTab === 'pdf') {
-                            renderPdfWorkspace();
-                        } else {
-                            updateBottomSummary();
-                        }
+                        renderPdfWorkspace();
                         showToast('Todas as contas foram removidas.', 'success');
                     }
                 );
@@ -1970,6 +2192,8 @@
             function handleListClick(e) {
                 const btn = e.target.closest('button[data-action][data-id]');
                 if (!btn) return;
+                e.preventDefault();
+                e.stopPropagation();
                 const action = btn.getAttribute('data-action');
                 const id = btn.getAttribute('data-id');
                 if (action === 'edit') startEditAccount(id);
@@ -2174,63 +2398,13 @@
             importJsonInput.addEventListener('change', function (e) {
                 const file = e.target.files && e.target.files[0];
                 if (file) {
-                    const doImport = function () { importAccountsJson(file); };
-                    if (accounts.length > 0) {
-                        openConfirmModal('Importar backup', 'Isso vai SUBSTITUIR as ' + accounts.length + ' contas atuais. Deseja continuar? (Dica: exporte um Backup antes.)', doImport);
-                    } else {
-                        doImport();
-                    }
+                    importAccountsJson(file);
                     e.target.value = '';
                 }
             });
 
-            // Imprimir de qualquer aba: renderiza a folha e dá nome ao arquivo
-            let titleBeforePrint = document.title;
-            window.addEventListener('beforeprint', function () {
-                renderFolhaA4(getPrintableAccounts());
-                titleBeforePrint = document.title;
-                document.title = 'Contas-' + getTodayISO();
-            });
-            window.addEventListener('afterprint', function () { document.title = titleBeforePrint; });
-
-            document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape') closeConfirmModal();
-            });
-
-            // Lembrar configurações do relatório
-            const SETTINGS_KEY = 'contaszap_pdf_settings_v1';
-            function saveSettings() {
-                try {
-                    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-                        title: pdfReportTitleInput.value, responsible: pdfResponsibleNameInput.value,
-                        layout: pdfLayoutModeSelect.value, note: pdfFooterNoteInput.value,
-                        big: pdfOptBigAccount.checked, variation: pdfOptVariation.checked,
-                        checkboxes: pdfOptCheckboxes.checked, compact: pdfOptCompact.checked
-                    }));
-                } catch (err) { /* ignora */ }
-            }
-            function loadSettings() {
-                try {
-                    const st = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
-                    if (!st) return;
-                    pdfReportTitleInput.value = st.title || pdfReportTitleInput.value;
-                    pdfResponsibleNameInput.value = st.responsible !== undefined ? st.responsible : pdfResponsibleNameInput.value;
-                    if (st.layout) pdfLayoutModeSelect.value = st.layout;
-                    pdfFooterNoteInput.value = st.note || '';
-                    pdfOptBigAccount.checked = st.big !== false;
-                    pdfOptVariation.checked = st.variation !== false;
-                    pdfOptCheckboxes.checked = st.checkboxes !== false;
-                    pdfOptCompact.checked = Boolean(st.compact);
-                } catch (err) { /* ignora */ }
-            }
-            [pdfReportTitleInput, pdfResponsibleNameInput, pdfLayoutModeSelect, pdfFooterNoteInput, pdfOptBigAccount, pdfOptVariation, pdfOptCheckboxes, pdfOptCompact].forEach(function (el) {
-                el.addEventListener('input', saveSettings);
-                el.addEventListener('change', saveSettings);
-            });
-
             // Inicialização
             paymentDateInput.value = getTodayISO();
-            loadSettings();
             loadFromStorage();
             updateVariationHighlight();
             renderRecentAccounts();
