@@ -1488,7 +1488,7 @@
 
             // Limpa / reseta formulário da Aba 1
             function resetForm() {
-                clearDraft();
+                if (!editingIdInput.value) clearDraft();
                 editingIdInput.value = '';
                 formTitle.textContent = 'Cadastro de Conta';
                 editBadge.classList.add('hidden');
@@ -1638,10 +1638,10 @@
                 }
 
                 // Agência e conta
-                const agMatch = rawText.match(/\bag(?:[eê]ncia)?\b\.?\s*[:\-]?\s*(\d+(?:-?[\dxX])?)/i);
+                const agMatch = rawText.match(/\bag(?:[eéê]ncia)?\b\.?\s*[:\-]?\s*(\d+(?:-?[\dxX])?)/i);
                 if (agMatch && !agencyNumberInput.value.trim()) agencyNumberInput.value = agMatch[1];
 
-                const accMatch = rawText.match(/(?:\bconta(?:\s+(?:corrente|poupan[cç]a))?|\bc\/c|\bcc)\b\.?\s*[:\-]?\s*(\d[\d.]*(?:-[\dxX])?)/i);
+                const accMatch = rawText.match(/(?:\bconta(?:\s+(?:corrente|poupan[cç]a))?|\bc\/c|\bcta|\bcc)\b\.?\s*[:\-]?\s*(\d[\d.]*(?:-[\dxX])?)/i);
                 let acc = accMatch ? accMatch[1].replace(/\.+$/, '') : '';
                 if (!acc) {
                     const cands = rawText.match(/\b\d{4,}-[\dxX]\b/g) || [];
@@ -1650,7 +1650,7 @@
                 }
 
                 // Valor (aceita "R$ 1.250,00", "R$ 1250", "R$ 1.250")
-                const moneyMatch = rawText.match(/r\$\s*(\d[\d.,]*\d|\d)/i) || rawText.match(/\b(\d{1,3}(?:\.\d{3})*,\d{2})\b/);
+                const moneyMatch = rawText.match(/\bvalor(?:\s+(?:total|a\s+pagar|do\s+pagamento))?\s*[:\-]?\s*(?:r\$)?\s*(\d[\d.,]*\d|\d)/i) || rawText.match(/r\$\s*(\d[\d.,]*\d|\d)/i) || rawText.match(/\b(\d{1,3}(?:\.\d{3})*,\d{2})\b/);
                 let amountFound = false;
                 if (moneyMatch) {
                     const v = parseMoneyText(moneyMatch[1]);
@@ -1663,8 +1663,20 @@
                 // Nome: primeira linha, cortada no primeiro separador ou palavra-chave
                 const lines = rawText.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
                 const firstLine = lines[0] || '';
-                let name = firstLine.split(/\s+[-–—]\s+|[–—|•,;]|r\$|\b(?:banco|bb|caixa|cef|bradesco|ag(?:[eê]ncia)?|conta|cc|cpf|pix|var|op)\b|\s+(?:nubank|ita[uú]|santander|inter|sicoob|sicredi)(?=\s|$|[-–—,;:])|^(?:nubank|ita[uú]|santander|inter|sicoob|sicredi)(?=\s|$|[-–—,;:])/i)[0] || '';
-                name = name.replace(/^(?:nome|titular)\s*[:\-]\s*/i, '').replace(/^(?:pagamento|pagar|pagto|pgto|transfer[eê]ncia|pix)\s+(?:para\s+|do\s+|da\s+|de\s+)?/i, '').replace(/[:\s\-–—]+$/, '').trim().slice(0, 60);
+                const SPLIT = /\s+[-–—]\s+|[–—|•,;]|r\$|\b(?:banco|bb|caixa|cef|bradesco|ag(?:[eéê]ncia)?|conta|cta|cc|cpf|pix|var|op)\b|\s+(?:nubank|ita[uú]|santander|inter|sicoob|sicredi)(?=\s|$|[-–—,;:])|^(?:nubank|ita[uú]|santander|inter|sicoob|sicredi)(?=\s|$|[-–—,;:])/i;
+                function cleanName(t) {
+                    return String(t || '').split(SPLIT)[0]
+                        .replace(/^(?:nome|titular)\s*[:\-]\s*/i, '')
+                        .replace(/^(?:pagamento|pagar|pagto|pgto|transfer[eê]ncia|pix)\s+(?:para\s+|do\s+|da\s+|de\s+)?/i, '')
+                        .replace(/[:\s\-–—]+$/, '').trim().slice(0, 60);
+                }
+                let name = '';
+                const nameLabel = rawText.match(/(?:^|\n)\s*(?:nome(?:\s+do\s+(?:titular|favorecido))?|titular(?:\s+da\s+conta)?|favorecido|benefici[aá]rio)\s*[:\-]\s*([^\n]+)/i);
+                if (nameLabel) name = cleanName(nameLabel[1]);
+                for (let li = 0; !name && li < Math.min(lines.length, 3); li++) {
+                    const cand = cleanName(lines[li]);
+                    if ((cand.match(/[A-Za-zÀ-ÿ]/g) || []).length >= 3 && !/\d{3,}/.test(cand)) name = cand;
+                }
                 if (name && !whatsappNameInput.value.trim()) whatsappNameInput.value = name;
 
                 if (acc && !accountNoInput.value.trim()) accountNoInput.value = acc;
@@ -2385,7 +2397,7 @@
                     const img = new Image();
                     img.onload = function () {
                         const longest = Math.max(img.naturalWidth, img.naturalHeight) || 1;
-                        const scale = Math.min(2, 1800 / longest);
+                        const scale = longest < 1600 ? Math.min(3, 1600 / longest) : (longest > 3200 ? 3200 / longest : 1);
                         const cv = document.createElement('canvas');
                         cv.width = Math.max(1, Math.round(img.naturalWidth * scale));
                         cv.height = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -2394,8 +2406,12 @@
                         try {
                             const data = ctx.getImageData(0, 0, cv.width, cv.height);
                             const px = data.data;
+                            let sum = 0, cnt = 0;
+                            for (let i = 0; i < px.length; i += 16) { sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; cnt++; }
+                            const dark = cnt > 0 && (sum / cnt) < 120;
                             for (let i = 0; i < px.length; i += 4) {
                                 let g = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+                                if (dark) g = 255 - g;
                                 g = Math.max(0, Math.min(255, (g - 128) * 1.25 + 128));
                                 px[i] = px[i + 1] = px[i + 2] = g;
                             }
@@ -2425,7 +2441,8 @@
                         }
                     });
                     const text = String((result && result.data && result.data.text) || '')
-                        .replace(/\bR[S5]\s?(?=\d)/g, 'R$ ')
+                        .replace(/\bR\s?[S5$]\s?(?=\d)/g, 'R$ ')
+                        .replace(/(\d)\s*[-–—−]\s*(\d|[xX]\b)/g, '$1-$2')
                         .split(/\r?\n/).map(function (l) { return l.trim(); })
                         .filter(function (l) { return l.length >= 3 && !/^[\d:.,%\s]+$/.test(l) && !/^\d{1,2}[:.]\d{2}\b.{0,6}$/.test(l) && !/^(?:[345]G|LTE|Wi-?Fi|\d+\s*%)$/i.test(l); })
                         .join('\n');
