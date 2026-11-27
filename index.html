@@ -2,14 +2,58 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Gestor de contas do WhatsApp com relatório A4 para impressão." />
-    <meta name="theme-color" content="#059669" />
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ContasZap" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%B8%3C/text%3E%3C/svg%3E" />
     <title>ContasZap PDF — Contas WhatsApp &amp; Relatório A4</title>
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <style>
         @page { size: A4; margin: 8mm; }
+        details > summary { list-style: none; cursor: pointer; user-select: none; }
+        details > summary::-webkit-details-marker { display: none; }
+        details > summary::after { content: '▾'; float: right; color: #64748b; }
+        details[open] > summary::after { content: '▴'; }
+        @media screen and (max-width: 639px) {
+            input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; min-height: 48px; }
+            button { min-height: 44px; }
+            header button, header label { min-height: 36px; }
+            #wa-paste-btn { min-height: 38px; }
+            #go-to-pdf-from-form-btn { display: none !important; }
+            #submit-account-btn { min-height: 54px; font-size: 16px; }
+            #page-manage, #page-select, #page-pdf { padding-left: 12px; padding-right: 12px; }
+        }
+        /* ===== Tema profissional (somente na tela) ===== */
+        @media screen {
+            body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: #f3f5f8 !important; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+            header { background: #0f172a !important; border-bottom: 1px solid rgba(255,255,255,.06); box-shadow: 0 2px 12px rgba(15,23,42,.18) !important; }
+            header h1::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 9px; border-radius: 3px; background: #34d399; }
+            header nav > div { background: rgba(255,255,255,.07); padding: 3px; border-radius: 12px; }
+            header nav button { border-radius: 9px !important; box-shadow: none !important; }
+            header nav button[class*="bg-white"] { background: #fff !important; color: #0f172a !important; }
+            header nav button:not([class*="bg-white"]) { color: #cbd5e1 !important; }
+            header nav button:not([class*="bg-white"]):hover { background: rgba(255,255,255,.08) !important; }
+            header #export-json-btn, header label { background: rgba(255,255,255,.08) !important; border-color: rgba(255,255,255,.14) !important; color: #e2e8f0 !important; }
+            .font-extrabold { font-weight: 700 !important; }
+            main section, main details.rounded-2xl { border-color: #e4e8ee !important; border-radius: 16px !important; box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 6px 20px rgba(15,23,42,.04) !important; }
+            main section[class*="bg-emerald-50"] { background: #f1faf6 !important; border-color: #cfeadd !important; }
+            main h2 { letter-spacing: -.01em; color: #0f172a; }
+            label.uppercase { text-transform: none !important; letter-spacing: 0 !important; font-weight: 600 !important; font-size: 12.5px !important; color: #475569 !important; }
+            input, select, textarea { background: #fff !important; border: 1px solid #d3d9e2 !important; border-radius: 10px !important; font-weight: 500 !important; transition: border-color .15s, box-shadow .15s; }
+            input:focus, select:focus, textarea:focus { border-color: #059669 !important; box-shadow: 0 0 0 3px rgba(5,150,105,.16) !important; outline: none !important; }
+            input::placeholder, textarea::placeholder { color: #94a3b8; font-weight: 400; }
+            button { border-radius: 10px; }
+            button.bg-emerald-600 { background: #047857 !important; box-shadow: 0 1px 2px rgba(4,120,87,.35) !important; }
+            button.bg-emerald-600:hover { background: #065f46 !important; }
+            button.bg-slate-900, button.bg-slate-800 { background: #0f172a !important; }
+            details > summary { color: #1e293b; }
+            #bottom-summary-bar { background: rgba(255,255,255,.97) !important; box-shadow: 0 -6px 24px rgba(15,23,42,.08) !important; border-top: 1px solid #e4e8ee !important; }
+            #bottom-summary-bar { padding-bottom: env(safe-area-inset-bottom, 0px); }
+            #selected-total-amount { font-weight: 800; letter-spacing: -.01em; }
+        }
         @media print {
             * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             thead { display: table-header-group; }
@@ -25,6 +69,7 @@
                 padding: 0 !important;
             }
             #page-manage,
+            #page-select,
             #bottom-summary-bar,
             #confirm-modal,
             #toast-container {
@@ -82,94 +127,63 @@
 
     <!-- Cabeçalho Principal -->
     <header class="no-print bg-emerald-700 text-white shadow-md sticky top-0 z-30">
-        <div class="max-w-5xl mx-auto px-4 pt-3.5 pb-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div class="flex items-center gap-3">
-                <div class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0 border border-white/20">
-                    <svg class="w-6 h-6 text-emerald-100" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                </div>
+        <div class="max-w-5xl mx-auto px-3 py-1.5 flex flex-row items-center justify-between gap-2">
+            <div class="hidden sm:flex items-center gap-3">
                 <div>
                     <div class="flex items-center gap-2 flex-wrap">
-                        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-none">ContasZap PDF</h1>
-                        <span class="text-[11px] font-bold uppercase tracking-wider bg-emerald-900/60 text-emerald-100 px-2 py-0.5 rounded-full border border-emerald-400/30">
-                            Brasil • Caixa • Bradesco
-                        </span>
+                        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-none">ContasZap PDF</h1>
                     </div>
-                    <p class="text-xs sm:text-sm text-emerald-100 mt-1">
-                        Cadastre contas do WhatsApp, filtre bancos e datas e gere seu relatório A4 para pagamento.
-                    </p>
                 </div>
             </div>
 
+            <nav class="flex-1 min-w-0">
+            <div class="grid grid-cols-3 gap-1">
+                <button type="button" id="tab-btn-manage" class="py-1.5 px-1 rounded-lg font-extrabold text-[11px] sm:text-sm leading-tight flex items-center justify-center gap-2 transition shadow-sm bg-white text-emerald-900">
+                    <svg class="hidden sm:block w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span>1. Cadastrar</span>
+                </button>
+                <button type="button" id="tab-btn-select" class="py-1.5 px-1 rounded-lg font-extrabold text-[11px] sm:text-sm leading-tight flex items-center justify-center gap-2 transition text-emerald-100 hover:bg-emerald-700/70">
+                    <svg class="hidden sm:block w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                    <span>2. Selecionar</span>
+                </button>
+                <button type="button" id="tab-btn-pdf" class="py-1.5 px-1 rounded-lg font-extrabold text-[11px] sm:text-sm leading-tight flex items-center justify-center gap-2 transition text-emerald-100 hover:bg-emerald-700/70">
+                    <svg class="hidden sm:block w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                    </svg>
+                    <span>3. Imprimir</span>
+                </button>
+            </div>
+        </nav>
+
             <!-- Botões de Backup / Dados -->
-            <div class="flex items-center gap-2 self-end sm:self-center">
-                <button type="button" id="export-json-btn" title="Exportar backup em JSON" class="text-xs font-bold bg-emerald-800/80 hover:bg-emerald-900 text-emerald-50 px-3 py-2 rounded-xl border border-emerald-500/40 transition flex items-center gap-1.5">
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" id="export-json-btn" title="Exportar backup em JSON" class="text-xs font-bold bg-emerald-800/80 hover:bg-emerald-900 text-emerald-50 p-2 sm:px-3 rounded-xl border border-emerald-500/40 transition flex items-center gap-1.5">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                     </svg>
-                    <span>Backup</span>
+                    <span class="hidden sm:inline">Backup</span>
                 </button>
-                <label title="Importar backup JSON" class="cursor-pointer text-xs font-bold bg-emerald-800/80 hover:bg-emerald-900 text-emerald-50 px-3 py-2 rounded-xl border border-emerald-500/40 transition flex items-center gap-1.5">
+                <label title="Importar backup JSON" class="cursor-pointer text-xs font-bold bg-emerald-800/80 hover:bg-emerald-900 text-emerald-50 p-2 sm:px-3 rounded-xl border border-emerald-500/40 transition flex items-center gap-1.5">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                     </svg>
-                    <span>Importar</span>
+                    <span class="hidden sm:inline">Importar</span>
                     <input type="file" id="import-json-input" accept="application/json,.json" class="hidden" />
                 </label>
             </div>
         </div>
-
-        <!-- Barra de Navegação entre Páginas / Abas -->
-        <nav class="bg-emerald-800/70 border-t border-emerald-600/50">
-            <div class="max-w-5xl mx-auto px-4 py-2 grid grid-cols-2 gap-2">
-                <button type="button" id="tab-btn-manage" class="py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-sm bg-white text-emerald-900">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-                    </svg>
-                    <span>1. Cadastrar Contas</span>
-                </button>
-                <button type="button" id="tab-btn-pdf" class="py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition text-emerald-100 hover:bg-emerald-700/70">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                    </svg>
-                    <span>2. Gerar PDF e Selecionar</span>
-                </button>
-            </div>
-        </nav>
     </header>
 
     <!-- ABA 1: CADASTRAR CONTAS -->
     <main id="page-manage" class="max-w-5xl mx-auto px-4 pt-5 space-y-6">
-        <!-- Extrator Rápido de Mensagem Colada do WhatsApp -->
-        <section class="bg-emerald-50/90 rounded-2xl shadow-sm border border-emerald-200 p-4 sm:p-5">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2.5">
-                <div>
-                    <h2 class="text-sm sm:text-base font-extrabold text-emerald-950 flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
-                        Colar Mensagem do WhatsApp (Preenchimento Automático)
-                    </h2>
-                    <p class="text-xs text-emerald-800 mt-0.5">
-                        Cole o texto enviado no WhatsApp para tentar preencher banco, variação/operação, agência, valor e conta automaticamente.
-                    </p>
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <button type="button" id="clear-wa-btn" class="text-xs font-bold text-slate-600 hover:text-slate-900 bg-white border border-slate-300 px-3 py-1.5 rounded-lg transition">
-                        Limpar Texto
-                    </button>
-                    <button type="button" id="parse-wa-btn" class="text-xs font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 rounded-lg shadow-sm transition">
-                        Preencher Campos
-                    </button>
-                </div>
-            </div>
-            <textarea id="whatsapp-raw-input" rows="2" placeholder="Ex.: João Silva - Banco do Brasil Ag 1234-5 Conta 55667-8 Var 51 - R$ 1.250,00" class="w-full rounded-xl border border-emerald-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
-        </section>
 
         <!-- Formulário de Cadastro / Edição -->
         <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
             <div class="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
                 <div>
-                    <h2 id="form-title" class="text-lg font-extrabold text-slate-900">Nova Conta Recebida no WhatsApp</h2>
+                    <h2 id="form-title" class="text-lg font-extrabold text-slate-900">Cadastro de Conta</h2>
                     <p class="text-xs text-slate-500 mt-0.5">Campos com * são obrigatórios. Tudo fica salvo neste navegador.</p>
                 </div>
                 <span id="edit-badge" class="hidden text-xs font-extrabold uppercase bg-amber-100 text-amber-900 px-3 py-1 rounded-full border border-amber-300">
@@ -180,26 +194,18 @@
             <form id="account-form" class="space-y-4" novalidate>
                 <input type="hidden" id="editing-id" value="" />
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 gap-4">
                     <div>
                         <label for="whatsapp-name" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
                             Nome no WhatsApp *
                         </label>
                         <input type="text" id="whatsapp-name" required placeholder="Ex.: Maria Souza (WhatsApp)" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
-                    </div>
-
-                    <div>
-                        <label for="account-number" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
-                            Titular / Favorecido
-                        </label>
-                        <input type="text" id="account-number" placeholder="Ex.: Maria das Graças" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
-                    </div>
-                </div>
+                    </div>                </div>
 
                 <!-- Banco + Atalhos Prioritários (BB, Caixa, Bradesco, Outro) -->
                 <div class="space-y-2">
-                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                        <div class="sm:col-span-2">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <div class="col-span-2">
                             <label for="bank-name" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
                                 Banco *
                             </label>
@@ -224,7 +230,7 @@
                 </div>
 
                 <!-- Variação / Operação, Valor e Data -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
+                <div class="grid grid-cols-2 gap-4 items-start">
                     <div id="variation-box" class="rounded-xl p-2.5 -m-2.5 sm:m-0 sm:p-0 border border-transparent transition">
                         <label for="account-variation" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
                             Variação / Operação
@@ -240,23 +246,31 @@
                             <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-extrabold text-slate-500">R$</span>
                             <input type="text" id="amount-input" inputmode="numeric" required placeholder="0,00" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white pl-10 pr-3.5 py-2.5 text-sm font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
                         </div>
+                    </div>                </div>
+                <details id="more-fields" data-auto class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2">
+                    <summary class="text-sm font-extrabold text-slate-700 py-1.5">Mais campos (titular, data, observação)</summary>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 pb-2">
+                        <div>
+                        <label for="account-number" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
+                            Titular / Favorecido
+                        </label>
+                        <input type="text" id="account-number" placeholder="Ex.: Maria das Graças" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
                     </div>
-
-                    <div>
+                        <div>
                         <label for="payment-date" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
                             Data *
                         </label>
                         <input type="date" id="payment-date" required class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
                     </div>
-                </div>
-
-                <!-- Observação curta opcional -->
-                <div>
+                        <div class="sm:col-span-2"><!-- Observação curta opcional -->
+                
                     <label for="account-note" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
                         Observação / Referência (Opcional)
                     </label>
                     <input type="text" id="account-note" placeholder="Ex.: Frete, mercadoria, vale, pagamento urgente..." class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
                 </div>
+                    </div>
+                </details>
 
                 <!-- Botões de Ação do Formulário -->
                 <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -273,7 +287,7 @@
                     </div>
 
                     <button type="button" id="go-to-pdf-from-form-btn" class="bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm px-5 py-3 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
-                        <span>Ir para Gerar PDF e Selecionar</span>
+                        <span>Ir para Selecionar Contas</span>
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
                         </svg>
@@ -283,6 +297,38 @@
         </section>
 
         <!-- Lista Simples de Contas Cadastradas na Aba 1 -->
+        <!-- Extrator Rápido de Mensagem Colada do WhatsApp -->
+        <button type="button" id="wa-paste-btn" class="inline-flex bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2 px-3.5 rounded-lg shadow-sm items-center justify-center gap-1.5 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>
+            <span>Colar mensagem do WhatsApp</span>
+        </button>
+
+        <section id="wa-panel" class="hidden bg-emerald-50/90 rounded-2xl shadow-sm border border-emerald-200 p-4 sm:p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2.5">
+                <div>
+                    <h2 class="text-sm sm:text-base font-extrabold text-emerald-950 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                        Colar mensagem do WhatsApp
+                    </h2>
+                    <p class="hidden sm:block text-xs text-emerald-800 mt-0.5">
+                        Cole o texto enviado no WhatsApp para tentar preencher banco, variação/operação, agência, valor e conta automaticamente.
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" id="clear-wa-btn" class="text-xs font-bold text-slate-600 hover:text-slate-900 bg-white border border-slate-300 px-3 py-1.5 rounded-lg transition">
+                        Limpar
+                    </button>
+                    <button type="button" id="parse-wa-btn" class="text-xs font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 rounded-lg shadow-sm transition">
+                        Preencher
+                    </button>
+                </div>
+            </div>
+            <textarea id="whatsapp-raw-input" rows="3" placeholder="Ex.: João Silva - Banco do Brasil Ag 1234-5 Conta 55667-8 Var 51 - R$ 1.250,00" class="w-full rounded-xl border border-emerald-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+        </section>
+
+        <details data-auto class="rounded-2xl bg-white border border-slate-200 shadow-sm px-4 py-3">
+            <summary class="text-base font-extrabold text-slate-900 py-1">Contas cadastradas</summary>
+            <div class="pt-3">
         <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
                 <div>
@@ -298,17 +344,19 @@
 
             <div id="recent-accounts-list" class="space-y-2.5"></div>
         </section>
+            </div>
+        </details>
     </main>
 
     <!-- ABA 2: GERAR PDF E SELECIONAR -->
-    <main id="page-pdf" class="hidden max-w-5xl mx-auto px-4 pt-5 space-y-6">
+    <main id="page-select" class="no-print hidden max-w-5xl mx-auto px-4 pt-5 space-y-6">
         <div class="pdf-controls-panel space-y-6">
             <!-- Painel de Filtros e Seleção de Bancos para Impressão -->
             <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-5">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
                     <div>
-                        <h2 class="text-lg font-extrabold text-slate-900">Filtrar e Selecionar Bancos / Contas para o PDF</h2>
-                        <p class="text-xs text-slate-500 mt-0.5">
+                        <h2 class="text-lg font-extrabold text-slate-900">Selecionar contas</h2>
+                        <p class="hidden sm:block text-xs text-slate-500 mt-0.5">
                             Escolha quais bancos deseja imprimir, ajuste as datas e marque/desmarque as contas que vão para a folha A4.
                         </p>
                     </div>
@@ -346,6 +394,9 @@
                     <div id="bank-print-selection-chips" class="flex flex-wrap gap-2"></div>
                 </div>
 
+                <details data-auto class="rounded-xl border border-slate-200 px-3.5 py-2">
+                <summary class="text-sm font-extrabold text-slate-800 py-1.5">Filtros e atalhos (banco, datas, busca)</summary>
+                <div class="space-y-5 pt-3 pb-2">
                 <!-- Filtros por Banco (Select), Datas e Busca -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                     <div>
@@ -409,19 +460,31 @@
                     </div>
                 </div>
 
+                </div>
+                </details>
+
                 <!-- Lista Interativa de Seleção -->
                 <div id="pdf-selectable-list" class="space-y-2.5 pt-2 border-t border-slate-100"></div>
             </section>
 
+        </div>
+    </main>
+
+    <!-- ABA 3: IMPRIMIR -->
+    <main id="page-pdf" class="hidden max-w-5xl mx-auto px-4 pt-5 space-y-6">
+        <div class="pdf-controls-panel space-y-6">
             <!-- Configurações do Relatório A4 e Ações de Exportação -->
             <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-5">
                 <div class="pb-3 border-b border-slate-100">
-                    <h2 class="text-lg font-extrabold text-slate-900">Configurações da Folha A4 (PDF / Impressão)</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">
+                    <h2 class="text-lg font-extrabold text-slate-900">Folha A4</h2>
+                    <p class="hidden sm:block text-xs text-slate-500 mt-0.5">
                         Personalize o cabeçalho, a organização e o destaque visual antes de imprimir ou salvar em PDF.
                     </p>
                 </div>
 
+                <details data-auto class="rounded-xl border border-slate-200 px-3.5 py-2">
+                <summary class="text-sm font-extrabold text-slate-800 py-1.5">Configurar folha (título, layout, opções)</summary>
+                <div class="space-y-5 pt-3 pb-2">
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                     <div>
                         <label for="pdf-report-title" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1">
@@ -482,6 +545,9 @@
                     </label>
                 </div>
 
+                </div>
+                </details>
+
                 <!-- Botões Principais de Gerar PDF / Imprimir e Copiar WhatsApp -->
                 <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                     <button type="button" id="pdf-print-btn" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm py-3.5 px-6 rounded-xl shadow-md flex items-center justify-center gap-2 transition">
@@ -536,7 +602,7 @@
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
                     </svg>
-                    <span id="bottom-action-label">Ir para Página do PDF</span>
+                    <span id="bottom-action-label">Ir para Selecionar</span>
                 </button>
             </div>
         </div>
@@ -552,6 +618,7 @@
             let accounts = [];
             let selectedPrintBanks = new Set();
             let activeTab = 'manage';
+            let editOrigin = 'manage';
 
             // Elementos da UI
             const toastContainer = document.getElementById('toast-container');
@@ -565,6 +632,8 @@
             const tabBtnPdf = document.getElementById('tab-btn-pdf');
             const pageManage = document.getElementById('page-manage');
             const pagePdf = document.getElementById('page-pdf');
+            const pageSelect = document.getElementById('page-select');
+            const tabBtnSelect = document.getElementById('tab-btn-select');
 
             const whatsappRawInput = document.getElementById('whatsapp-raw-input');
             const parseWaBtn = document.getElementById('parse-wa-btn');
@@ -924,7 +993,8 @@
 
                 // Se nunca houve seleção manual ou se estamos adicionando novos bancos
                 if (addNewBanksAutomatically) {
-                    const hadStoredBanks = Boolean(localStorage.getItem(PRINT_BANKS_KEY));
+                    let hadStoredBanks = false;
+                    try { hadStoredBanks = Boolean(localStorage.getItem(PRINT_BANKS_KEY)); } catch (e) { /* ignora */ }
                     if (!hadStoredBanks || selectedPrintBanks.size === 0) {
                         currentBanks.forEach(function (b) {
                             selectedPrintBanks.add(b);
@@ -958,23 +1028,20 @@
             // Alternar entre Aba 1 e Aba 2
             function switchTab(tabName) {
                 activeTab = tabName;
+                const ACTIVE = 'py-1.5 px-1 rounded-lg font-extrabold text-[11px] sm:text-sm leading-tight flex items-center justify-center gap-2 transition shadow-sm bg-white text-emerald-900';
+                const INACTIVE = 'py-1.5 px-1 rounded-lg font-extrabold text-[11px] sm:text-sm leading-tight flex items-center justify-center gap-2 transition text-emerald-100 hover:bg-emerald-700/70';
+                pageManage.classList.toggle('hidden', tabName !== 'manage');
+                pageSelect.classList.toggle('hidden', tabName !== 'select');
+                pagePdf.classList.toggle('hidden', tabName !== 'pdf');
+                tabBtnManage.className = tabName === 'manage' ? ACTIVE : INACTIVE;
+                tabBtnSelect.className = tabName === 'select' ? ACTIVE : INACTIVE;
+                tabBtnPdf.className = tabName === 'pdf' ? ACTIVE : INACTIVE;
+
                 if (tabName === 'manage') {
-                    pageManage.classList.remove('hidden');
-                    pagePdf.classList.add('hidden');
-
-                    tabBtnManage.className = 'py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-sm bg-white text-emerald-900';
-                    tabBtnPdf.className = 'py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition text-emerald-100 hover:bg-emerald-700/70';
-
-                    bottomActionLabel.textContent = 'Ir para Página do PDF';
+                    bottomActionLabel.textContent = 'Ir para Selecionar';
                     renderRecentAccounts();
                 } else {
-                    pageManage.classList.add('hidden');
-                    pagePdf.classList.remove('hidden');
-
-                    tabBtnPdf.className = 'py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-sm bg-white text-emerald-900';
-                    tabBtnManage.className = 'py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition text-emerald-100 hover:bg-emerald-700/70';
-
-                    bottomActionLabel.textContent = 'Gerar PDF / Imprimir';
+                    bottomActionLabel.textContent = tabName === 'select' ? 'Ir para Imprimir' : 'Gerar PDF / Imprimir';
                     renderPdfWorkspace();
                 }
                 updateBottomSummary();
@@ -1418,8 +1485,8 @@
             function updateBottomSummary() {
                 const printable = getPrintableAccounts();
                 const total = printable.reduce(function (sum, item) {
-                    return sum + (Number(item.amount) || 0);
-                }, 0);
+                    return sum + Math.round((Number(item.amount) || 0) * 100);
+                }, 0) / 100;
 
                 selectedCountBadge.textContent = printable.length + (printable.length === 1 ? ' selecionada' : ' selecionadas');
                 selectedTotalAmount.textContent = formatCurrencyBRL(total);
@@ -1448,7 +1515,7 @@
             // Limpa / reseta formulário da Aba 1
             function resetForm() {
                 editingIdInput.value = '';
-                formTitle.textContent = 'Nova Conta Recebida no WhatsApp';
+                formTitle.textContent = 'Cadastro de Conta';
                 editBadge.classList.add('hidden');
                 submitBtnLabel.textContent = 'Salvar Conta';
                 cancelEditBtn.classList.add('hidden');
@@ -1456,6 +1523,8 @@
                 whatsappNameInput.value = '';
                 accountNumberInput.value = '';
                 accountNoInput.value = '';
+                whatsappRawInput.value = '';
+                window.scrollTo({ top: 0, behavior: 'smooth' });
                 bankNameInput.value = '';
                 agencyNumberInput.value = '';
                 accountVariationInput.value = '';
@@ -1478,6 +1547,7 @@
                 whatsappNameInput.value = found.whatsappName;
                 accountNumberInput.value = found.accountNumber;
                 accountNoInput.value = found.accountNo || '';
+                const mf = document.getElementById('more-fields'); if (mf) mf.open = true;
                 bankNameInput.value = found.bankName;
                 agencyNumberInput.value = found.agency || '';
                 accountVariationInput.value = found.variation || '';
@@ -1486,7 +1556,14 @@
                 accountNoteInput.value = found.note || '';
                 updateVariationHighlight();
 
+                editOrigin = activeTab;
                 switchTab('manage');
+            }
+
+            function finishEdit() {
+                const t = editOrigin;
+                editOrigin = 'manage';
+                if (t !== 'manage') switchTab(t);
             }
 
             function duplicateAccount(id) {
@@ -1526,7 +1603,7 @@
                         syncPrintBanksWithAccounts(false);
                         saveToStorage();
                         renderRecentAccounts();
-                        if (activeTab === 'pdf') {
+                        if (activeTab !== 'manage') {
                             renderPdfWorkspace();
                         } else {
                             updateBottomSummary();
@@ -1552,7 +1629,7 @@
             }
 
             function parseWhatsAppMessage() {
-                const rawText = (whatsappRawInput.value || '').trim();
+                const rawText = (whatsappRawInput.value || '').trim().replace(/^\s*\[?\d{1,2}\/\d{1,2}\/\d{2,4}[,\s]+\d{1,2}:\d{2}(?::\d{2})?\]?\s*[-–]?\s*/gm, '');
                 if (!rawText) {
                     showToast('Cole uma mensagem do WhatsApp primeiro.', 'warning');
                     return;
@@ -1611,7 +1688,6 @@
                 if (name && !whatsappNameInput.value.trim()) whatsappNameInput.value = name;
 
                 if (acc && !accountNoInput.value.trim()) accountNoInput.value = acc;
-                if (!accountNumberInput.value.trim()) accountNumberInput.value = name;
 
                 const missing = [];
                 if (!bankNameInput.value.trim()) missing.push('banco');
@@ -1753,7 +1829,7 @@
                         syncPrintBanksWithAccounts(false);
                         saveToStorage();
                         renderRecentAccounts();
-                        if (activeTab === 'pdf') {
+                        if (activeTab !== 'manage') {
                             renderPdfWorkspace();
                         } else {
                             updateBottomSummary();
@@ -1769,11 +1845,14 @@
 
             // Event Listeners
             tabBtnManage.addEventListener('click', function () { switchTab('manage'); });
+            tabBtnSelect.addEventListener('click', function () { switchTab('select'); });
             tabBtnPdf.addEventListener('click', function () { switchTab('pdf'); });
-            goToPdfFromFormBtn.addEventListener('click', function () { switchTab('pdf'); });
+            goToPdfFromFormBtn.addEventListener('click', function () { switchTab('select'); });
 
             bottomActionBtn.addEventListener('click', function () {
                 if (activeTab === 'manage') {
+                    switchTab('select');
+                } else if (activeTab === 'select') {
                     switchTab('pdf');
                 } else {
                     window.print();
@@ -1888,6 +1967,7 @@
                         renderRecentAccounts();
                         updateBottomSummary();
                         showToast('Conta atualizada com sucesso!', 'success');
+                        finishEdit();
                         return;
                     }
                 }
@@ -1924,7 +2004,7 @@
                 }
             });
 
-            cancelEditBtn.addEventListener('click', resetForm);
+            cancelEditBtn.addEventListener('click', function () { resetForm(); finishEdit(); });
 
             clearAllAccountsBtn.addEventListener('click', function () {
                 if (accounts.length === 0) {
@@ -1940,7 +2020,7 @@
                         saveToStorage();
                         resetForm();
                         renderRecentAccounts();
-                        if (activeTab === 'pdf') {
+                        if (activeTab !== 'manage') {
                             renderPdfWorkspace();
                         } else {
                             updateBottomSummary();
@@ -2053,10 +2133,10 @@
             // Filtros e atalhos de data
             [filterBankSelect, filterDateStartInput, filterDateEndInput, filterSearchInput].forEach(function (el) {
                 el.addEventListener('input', function () {
-                    if (activeTab === 'pdf') renderPdfWorkspace();
+                    if (activeTab !== 'manage') renderPdfWorkspace();
                 });
                 el.addEventListener('change', function () {
-                    if (activeTab === 'pdf') renderPdfWorkspace();
+                    if (activeTab !== 'manage') renderPdfWorkspace();
                 });
             });
 
@@ -2140,10 +2220,10 @@
                 pdfOptCompact
             ].forEach(function (el) {
                 el.addEventListener('input', function () {
-                    if (activeTab === 'pdf') renderFolhaA4(getPrintableAccounts());
+                    if (activeTab !== 'manage') renderFolhaA4(getPrintableAccounts());
                 });
                 el.addEventListener('change', function () {
-                    if (activeTab === 'pdf') renderFolhaA4(getPrintableAccounts());
+                    if (activeTab !== 'manage') renderFolhaA4(getPrintableAccounts());
                 });
             });
 
@@ -2211,6 +2291,29 @@
                 el.addEventListener('input', saveSettings);
                 el.addEventListener('change', saveSettings);
             });
+
+            // Botão: lê a área de transferência e preenche; se não puder, abre o campo para colar
+            const waPasteBtn = document.getElementById('wa-paste-btn');
+            const waPanel = document.getElementById('wa-panel');
+            waPasteBtn.addEventListener('click', async function () {
+                try {
+                    const text = await navigator.clipboard.readText();
+                    if (!text || !text.trim()) throw new Error('vazio');
+                    whatsappRawInput.value = text;
+                    parseWhatsAppMessage();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                } catch (err) {
+                    waPanel.classList.remove('hidden');
+                    whatsappRawInput.focus();
+                    showToast('Cole a mensagem no campo abaixo.', 'warning');
+                }
+            });
+
+            // Colar já preenche; no computador as seções ficam abertas
+            whatsappRawInput.addEventListener('paste', function () { setTimeout(parseWhatsAppMessage, 60); });
+            if (window.matchMedia('(min-width: 640px)').matches) {
+                document.querySelectorAll('details[data-auto]').forEach(function (d) { d.open = true; });
+            }
 
             // Inicialização
             paymentDateInput.value = getTodayISO();
