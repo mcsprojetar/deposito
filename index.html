@@ -12,6 +12,7 @@
     <title>ContasZap PDF — Contas WhatsApp &amp; Relatório A4</title>
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <style>
+        .hidden { display: none; }
         @page { size: A4; margin: 8mm; }
         details > summary { list-style: none; cursor: pointer; user-select: none; }
         details > summary::-webkit-details-marker { display: none; }
@@ -207,9 +208,9 @@
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                         <div class="col-span-2">
                             <label for="bank-name" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
-                                Banco *
+                                Nome do banco *
                             </label>
-                            <input type="text" id="bank-name" required autocomplete="off" placeholder="Ex.: Banco do Brasil, Caixa ou Bradesco" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
+                            <input type="text" id="bank-name" required autocomplete="off" placeholder="Digite o nome do banco" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
                         </div>
 
                         <div>
@@ -248,14 +249,9 @@
                         </div>
                     </div>                </div>
                 <details id="more-fields" data-auto class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2">
-                    <summary class="text-sm font-extrabold text-slate-700 py-1.5">Mais campos (titular, data, observação)</summary>
+                    <summary class="text-sm font-extrabold text-slate-700 py-1.5">Mais campos (data, observação)</summary>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 pb-2">
-                        <div>
-                        <label for="account-number" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
-                            Titular / Favorecido
-                        </label>
-                        <input type="text" id="account-number" placeholder="Ex.: Maria das Graças" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
-                    </div>
+                        <input type="hidden" id="account-number" value="" />
                         <div>
                         <label for="payment-date" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
                             Data *
@@ -473,6 +469,22 @@
     <!-- ABA 3: IMPRIMIR -->
     <main id="page-pdf" class="hidden max-w-5xl mx-auto px-4 pt-5 space-y-6">
         <div class="pdf-controls-panel space-y-6">
+            <div id="print-mode-toggle" class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white border border-slate-200 shadow-sm">
+                <button type="button" data-mode="bank_date" class="py-2.5 rounded-lg text-sm font-bold transition">Imprimir por Banco</button>
+                <button type="button" data-mode="date_bank" class="py-2.5 rounded-lg text-sm font-bold transition">Imprimir por Data</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 p-3 rounded-xl bg-white border border-slate-200 shadow-sm">
+                <div>
+                    <label for="print-filter-bank" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1">Banco</label>
+                    <select id="print-filter-bank" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"><option value="">Todos os bancos</option></select>
+                </div>
+                <div>
+                    <label for="print-filter-date" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1">Data</label>
+                    <select id="print-filter-date" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"><option value="">Todas as datas</option></select>
+                </div>
+            </div>
+
             <!-- Configurações do Relatório A4 e Ações de Exportação -->
             <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-5">
                 <div class="pb-3 border-b border-slate-100">
@@ -648,6 +660,8 @@
             const bankNameInput = document.getElementById('bank-name');
             const agencyNumberInput = document.getElementById('agency-number');
             const accountNoInput = document.getElementById('account-no');
+            const printFilterBankSelect = document.getElementById('print-filter-bank');
+            const printFilterDateSelect = document.getElementById('print-filter-date');
             const variationBox = document.getElementById('variation-box');
             const accountVariationInput = document.getElementById('account-variation');
             const amountInput = document.getElementById('amount-input');
@@ -1087,11 +1101,38 @@
             }
 
             // Contas efetivamente incluídas na impressão / PDF (marcadas + banco selecionado para impressão)
-            function getPrintableAccounts() {
+            function basePrintableAccounts() {
                 return accounts.filter(function (acc) {
                     const normBank = normalizeBankName(acc.bankName);
                     return Boolean(acc.selected) && selectedPrintBanks.has(normBank);
                 });
+            }
+
+            // Impressão: filtra por banco e data ao mesmo tempo
+            function getPrintableAccounts() {
+                const fb = printFilterBankSelect.value;
+                const fd = printFilterDateSelect.value;
+                return basePrintableAccounts().filter(function (acc) {
+                    if (fb && normalizeBankName(acc.bankName) !== fb) return false;
+                    if (fd && acc.date !== fd) return false;
+                    return true;
+                });
+            }
+
+            function renderPrintFilters() {
+                const base = basePrintableAccounts();
+                const curBank = printFilterBankSelect.value;
+                const curDate = printFilterDateSelect.value;
+                const banks = Array.from(new Set(base.filter(function (a) { return !curDate || a.date === curDate; })
+                    .map(function (a) { return normalizeBankName(a.bankName); }))).sort(compareBanksPriority);
+                const dates = Array.from(new Set(base.filter(function (a) { return !curBank || normalizeBankName(a.bankName) === curBank; })
+                    .map(function (a) { return a.date || ''; }))).filter(Boolean).sort().reverse();
+                printFilterBankSelect.innerHTML = '<option value="">Todos os bancos</option>' +
+                    banks.map(function (b) { return '<option value="' + escapeHtml(b) + '">' + escapeHtml(b) + '</option>'; }).join('');
+                printFilterDateSelect.innerHTML = '<option value="">Todas as datas</option>' +
+                    dates.map(function (d) { return '<option value="' + escapeHtml(d) + '">' + formatDateBR(d) + '</option>'; }).join('');
+                printFilterBankSelect.value = banks.indexOf(curBank) !== -1 ? curBank : '';
+                printFilterDateSelect.value = dates.indexOf(curDate) !== -1 ? curDate : '';
             }
 
             // Renderização da lista recente na Aba 1
@@ -1506,6 +1547,7 @@
             function renderPdfWorkspace() {
                 syncPrintBanksWithAccounts(false);
                 renderBankControls();
+                renderPrintFilters();
                 const filtered = getFilteredAccounts();
                 renderPdfSelectableList(filtered);
                 renderFolhaA4(getPrintableAccounts());
@@ -2309,6 +2351,34 @@
                 }
             });
 
+            // Imprimir por Banco ou por Data
+            const printModeButtons = document.querySelectorAll('#print-mode-toggle button');
+            function syncPrintModeButtons() {
+                const v = pdfLayoutModeSelect.value || '';
+                const group = v.indexOf('date') === 0 ? 'date_bank' : (v.indexOf('bank') === 0 ? 'bank_date' : '');
+                printModeButtons.forEach(function (b) {
+                    b.className = 'py-2.5 rounded-lg text-sm font-bold transition ' +
+                        (b.dataset.mode === group ? 'bg-emerald-700 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100');
+                });
+            }
+            printModeButtons.forEach(function (b) {
+                b.addEventListener('click', function () {
+                    pdfLayoutModeSelect.value = b.dataset.mode;
+                    pdfLayoutModeSelect.dispatchEvent(new Event('input', { bubbles: true }));
+                    pdfLayoutModeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                    syncPrintModeButtons();
+                });
+            });
+            pdfLayoutModeSelect.addEventListener('change', syncPrintModeButtons);
+
+            [printFilterBankSelect, printFilterDateSelect].forEach(function (el) {
+                el.addEventListener('change', function () {
+                    renderPrintFilters();
+                    renderFolhaA4(getPrintableAccounts());
+                    updateBottomSummary();
+                });
+            });
+
             // Colar já preenche; no computador as seções ficam abertas
             whatsappRawInput.addEventListener('paste', function () { setTimeout(parseWhatsAppMessage, 60); });
             if (window.matchMedia('(min-width: 640px)').matches) {
@@ -2318,6 +2388,7 @@
             // Inicialização
             paymentDateInput.value = getTodayISO();
             loadSettings();
+            syncPrintModeButtons();
             loadFromStorage();
             updateVariationHighlight();
             renderRecentAccounts();
