@@ -195,12 +195,19 @@
             <form id="account-form" class="space-y-4" novalidate>
                 <input type="hidden" id="editing-id" value="" />
 
-                <div class="grid grid-cols-1 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label for="whatsapp-name" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
                             Nome no WhatsApp *
                         </label>
                         <input type="text" id="whatsapp-name" required placeholder="Ex.: Maria Souza (WhatsApp)" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
+                    </div>
+
+                    <div>
+                        <label for="account-number" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
+                            Titular da conta
+                        </label>
+                        <input type="text" id="account-number" autocomplete="off" placeholder="Nome do titular" class="w-full rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition" />
                     </div>                </div>
 
                 <!-- Banco + Atalhos Prioritários (BB, Caixa, Bradesco, Outro) -->
@@ -251,7 +258,7 @@
                 <details id="more-fields" data-auto class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2">
                     <summary class="text-sm font-extrabold text-slate-700 py-1.5">Mais campos (data, observação)</summary>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 pb-2">
-                        <input type="hidden" id="account-number" value="" />
+                        
                         <div>
                         <label for="payment-date" class="block text-xs font-extrabold uppercase tracking-wide text-slate-700 mb-1.5">
                             Data *
@@ -1336,7 +1343,7 @@
                         headerHtml +
                         '<div class="text-center py-12 px-4 border border-dashed border-slate-300 rounded-xl bg-slate-50/70">' +
                         '<p class="text-base font-extrabold text-slate-700">Nenhuma conta selecionada para gerar o PDF.</p>' +
-                        '<p class="text-xs text-slate-500 mt-1">Marque os bancos e as contas acima para montar a folha de pagamento.</p>' +
+                        '<p class="text-xs text-slate-500 mt-1">Marque os bancos e as contas na página 2 (Selecionar), ou ajuste o filtro de Banco e Data acima.</p>' +
                         '</div>';
                     return;
                 }
@@ -1709,7 +1716,12 @@
                 if (agMatch && !agencyNumberInput.value.trim()) agencyNumberInput.value = agMatch[1];
 
                 const accMatch = rawText.match(/(?:\bconta(?:\s+(?:corrente|poupan[cç]a))?|\bc\/c|\bcc)\b\.?\s*[:\-]?\s*(\d[\d.]*(?:-[\dxX])?)/i);
-                const acc = accMatch ? accMatch[1].replace(/\.+$/, '') : '';
+                let acc = accMatch ? accMatch[1].replace(/\.+$/, '') : '';
+                if (!acc) {
+                    const cands = rawText.match(/\b\d{4,}-[\dxX]\b/g) || [];
+                    const found = cands.find(function (c) { return !agMatch || c !== agMatch[1]; });
+                    if (found) acc = found;
+                }
 
                 // Valor (aceita "R$ 1.250,00", "R$ 1250", "R$ 1.250")
                 const moneyMatch = rawText.match(/r\$\s*(\d[\d.,]*\d|\d)/i) || rawText.match(/\b(\d{1,3}(?:\.\d{3})*,\d{2})\b/);
@@ -1725,8 +1737,8 @@
                 // Nome: primeira linha, cortada no primeiro separador ou palavra-chave
                 const lines = rawText.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
                 const firstLine = lines[0] || '';
-                let name = firstLine.split(/\s+[-–—]\s+|[–—|•,;]|r\$|\b(?:banco|bb|caixa|cef|bradesco|ag(?:[eê]ncia)?|conta|cc|cpf|pix|var|op)\b/i)[0] || '';
-                name = name.replace(/^(?:nome|titular)\s*[:\-]\s*/i, '').replace(/[:\s\-–—]+$/, '').trim().slice(0, 60);
+                let name = firstLine.split(/\s+[-–—]\s+|[–—|•,;]|r\$|\b(?:banco|bb|caixa|cef|bradesco|ag(?:[eê]ncia)?|conta|cc|cpf|pix|var|op)\b|\s+(?:nubank|ita[uú]|santander|inter|sicoob|sicredi)(?=\s|$|[-–—,;:])|^(?:nubank|ita[uú]|santander|inter|sicoob|sicredi)(?=\s|$|[-–—,;:])/i)[0] || '';
+                name = name.replace(/^(?:nome|titular)\s*[:\-]\s*/i, '').replace(/^(?:pagamento|pagar|pagto|pgto|transfer[eê]ncia|pix)\s+(?:para\s+|do\s+|da\s+|de\s+)?/i, '').replace(/[:\s\-–—]+$/, '').trim().slice(0, 60);
                 if (name && !whatsappNameInput.value.trim()) whatsappNameInput.value = name;
 
                 if (acc && !accountNoInput.value.trim()) accountNoInput.value = acc;
