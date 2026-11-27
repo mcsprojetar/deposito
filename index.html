@@ -1416,18 +1416,8 @@
                             if (x.date !== y.date) return String(x.date).localeCompare(String(y.date));
                             return String(x.whatsappName).localeCompare(String(y.whatsappName), 'pt-BR');
                         });
-                        const byDate = {};
-                        bItems.forEach(function (it) {
-                            const dk = it.date || 'Sem data';
-                            byDate[dk] = (byDate[dk] || 0) + Math.round((Number(it.amount) || 0) * 100);
-                        });
-                        const dateKeys = Object.keys(byDate).sort();
-                        const extra = dateKeys.length > 1
-                            ? '<div class="px-3 py-1.5 bg-slate-50 border-t border-slate-300 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-bold text-slate-700"><span class="uppercase tracking-wider text-slate-500">Por data:</span>' +
-                              dateKeys.map(function (dk) { return '<span>' + escapeHtml(formatDateBR(dk)) + ': <strong class="text-slate-900">' + escapeHtml(formatCurrencyBRL(byDate[dk] / 100)) + '</strong></span>'; }).join('') + '</div>'
-                            : '';
                         const title = '<h3 class="text-sm font-black text-slate-900 uppercase tracking-wide">' + escapeHtml(bName) + ' <span class="text-xs font-bold text-slate-600 normal-case">(' + bItems.length + ')</span></h3>';
-                        return groupBlock('bank-group-block', title, bItems, true, false, extra);
+                        return groupBlock('bank-group-block', title, bItems, true, false, '');
                     }).join('');
                 } else if (layoutMode === 'date_bank') {
                     const dateGroups = {};
@@ -1452,31 +1442,7 @@
                         '<tbody>' + flat.map(function (it) { return rowHtml(it, true, true); }).join('') + '</tbody></table></div>';
                 }
 
-                // Resumo por banco + campo de conferência da lotérica
-                const byBank = {};
-                printableItems.forEach(function (it) {
-                    const bn = normalizeBankName(it.bankName);
-                    byBank[bn] = byBank[bn] || { n: 0, cents: 0 };
-                    byBank[bn].n += 1;
-                    byBank[bn].cents += Math.round((Number(it.amount) || 0) * 100);
-                });
-                const LBL = 'text-[10px] font-extrabold uppercase tracking-wider text-slate-600';
-                const summaryHtml =
-                    '<div class="mt-6 grid grid-cols-2 gap-4" style="break-inside: avoid; page-break-inside: avoid;">' +
-                    '<div class="border border-slate-400"><div class="px-3 py-1.5 bg-slate-100 border-b border-slate-400 ' + LBL + '">Resumo por banco</div>' +
-                    '<table class="w-full text-sm"><tbody>' +
-                    Object.keys(byBank).sort(compareBanksPriority).map(function (bn) {
-                        return '<tr class="border-b border-slate-200"><td class="py-1 px-3 font-semibold text-slate-800">' + escapeHtml(bn) + '</td><td class="py-1 px-2 text-center text-xs text-slate-600">' + byBank[bn].n + '</td><td class="py-1 px-3 text-right font-black text-slate-950 whitespace-nowrap">' + escapeHtml(formatCurrencyBRL(byBank[bn].cents / 100)) + '</td></tr>';
-                    }).join('') +
-                    '<tr class="border-t-2 border-slate-800"><td class="py-1.5 px-3 font-black text-slate-950">TOTAL</td><td class="py-1.5 px-2 text-center text-xs font-bold text-slate-700">' + printableItems.length + '</td><td class="py-1.5 px-3 text-right font-black text-slate-950 whitespace-nowrap">' + escapeHtml(formatCurrencyBRL(sumItems(printableItems))) + '</td></tr>' +
-                    '</tbody></table></div>' +
-                    '<div class="border border-slate-400 px-3 py-2 flex flex-col justify-between gap-3">' +
-                    '<div><div class="' + LBL + '">Lotérica / Carimbo</div><div class="h-10 border-b border-slate-600"></div></div>' +
-                    '<div class="flex gap-3"><div class="flex-1"><div class="' + LBL + '">Assinatura</div><div class="h-6 border-b border-slate-600"></div></div>' +
-                    '<div class="w-24"><div class="' + LBL + '">Data</div><div class="h-6 border-b border-slate-600"></div></div></div>' +
-                    '</div></div>';
-
-                folhaA4.innerHTML = headerHtml + bodyHtml + summaryHtml;
+                folhaA4.innerHTML = headerHtml + bodyHtml;
             }
 
             // Atualiza barra inferior fixa
