@@ -29,6 +29,7 @@
         }
         /* ===== Tema profissional (somente na tela) ===== */
         @media screen {
+            #folha-a4 { overflow-x: auto; }
             body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: #f3f5f8 !important; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
             header { background: #0f172a !important; border-bottom: 1px solid rgba(255,255,255,.06); box-shadow: 0 2px 12px rgba(15,23,42,.18) !important; }
             header h1::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 9px; border-radius: 3px; background: #34d399; }
@@ -1348,46 +1349,57 @@
                     return;
                 }
 
-                const cellPad = isCompact ? 'py-1.5 px-2.5' : 'py-2.5 px-3';
-                const nameClass = bigAccount
-                    ? (isCompact ? 'text-sm sm:text-base font-black text-slate-950' : 'text-base sm:text-lg font-black text-slate-950')
-                    : (isCompact ? 'text-xs font-extrabold text-slate-900' : 'text-sm font-extrabold text-slate-900');
-                const accountClass = bigAccount
-                    ? (isCompact ? 'text-sm sm:text-base font-black text-slate-900 tracking-tight' : 'text-base sm:text-lg font-black text-slate-900 tracking-tight')
-                    : (isCompact ? 'text-xs font-bold text-slate-800' : 'text-sm font-bold text-slate-800');
-                const valueClass = bigAccount
-                    ? (isCompact ? 'text-sm sm:text-base font-black text-slate-950 whitespace-nowrap' : 'text-base sm:text-lg font-black text-slate-950 whitespace-nowrap')
-                    : (isCompact ? 'text-xs sm:text-sm font-black text-slate-900 whitespace-nowrap' : 'text-sm sm:text-base font-black text-slate-900 whitespace-nowrap');
+                const cellPad = isCompact ? 'py-1 px-2' : 'py-2 px-2.5';
+                const txt = isCompact ? 'text-xs' : 'text-sm';
+                const big = bigAccount ? (isCompact ? 'text-sm' : 'text-base') : txt;
+                const TH = 'py-1.5 px-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-700 whitespace-nowrap text-left';
+                let seq = 0;
 
-                function buildRowHtml(item, showBankColumn) {
-                    const normBank = normalizeBankName(item.bankName);
-                    const varInline = (showVariation && item.variation)
-                        ? ' <span class="inline-block ml-1.5 px-2 py-0.5 rounded bg-amber-100 border border-amber-400 text-slate-950 font-black ' + (bigAccount ? 'text-xs sm:text-sm' : 'text-[11px]') + '">[' + escapeHtml(item.variation) + ']</span>'
-                        : '';
-                    const agencyPart = item.agency ? ' <span class="font-bold text-slate-700">(Ag. ' + escapeHtml(item.agency) + ')</span>' : '';
-                    const notePart = item.note ? '<div class="text-[11px] font-semibold text-slate-600 mt-0.5">Obs.: ' + escapeHtml(item.note) + '</div>' : '';
+                function sumItems(list) {
+                    return list.reduce(function (sum, it) { return sum + Math.round((Number(it.amount) || 0) * 100); }, 0) / 100;
+                }
 
-                    const checkCell = showCheckboxes
-                        ? '<td class="' + cellPad + ' align-top w-8 text-center"><span class="inline-block w-4 h-4 border-2 border-slate-800 rounded-sm mt-0.5"></span></td>'
-                        : '';
+                function theadHtml(showDate, showBank) {
+                    return '<thead><tr class="bg-slate-100 border-y border-slate-400">' +
+                        (showCheckboxes ? '<th class="' + TH + ' !text-center w-8">OK</th>' : '') +
+                        '<th class="' + TH + ' !text-center w-8">Nº</th>' +
+                        (showDate ? '<th class="' + TH + '">Data</th>' : '') +
+                        (showBank ? '<th class="' + TH + '">Banco</th>' : '') +
+                        '<th class="' + TH + '">Agência</th>' +
+                        '<th class="' + TH + '">Conta</th>' +
+                        (showVariation ? '<th class="' + TH + '">Var./Op.</th>' : '') +
+                        '<th class="' + TH + '">Nome</th>' +
+                        '<th class="' + TH + ' !text-right">Valor</th></tr></thead>';
+                }
 
-                    const bankCell = showBankColumn
-                        ? '<td class="' + cellPad + ' align-top text-xs font-extrabold text-slate-800 whitespace-nowrap">' + escapeHtml(normBank) + '</td>'
-                        : '';
+                function rowHtml(item, showDate, showBank) {
+                    seq += 1;
+                    const hasNo = Boolean(item.accountNo);
+                    const contaTxt = hasNo ? item.accountNo : (item.accountNumber || '—');
+                    const holder = (hasNo && item.accountNumber) ? '<div class="text-[11px] font-semibold text-slate-600 leading-tight">Titular: ' + escapeHtml(item.accountNumber) + '</div>' : '';
+                    const note = item.note ? '<div class="text-[11px] font-semibold text-slate-600 leading-tight">Obs.: ' + escapeHtml(item.note) + '</div>' : '';
+                    const chip = item.variation ? '<span class="inline-block px-1.5 py-0.5 rounded bg-amber-100 border border-amber-400 text-slate-950 font-black text-[11px]">' + escapeHtml(item.variation) + '</span>' : '';
+                    const td = cellPad + ' align-top border-b border-slate-300';
+                    return '<tr>' +
+                        (showCheckboxes ? '<td class="' + td + ' text-center"><span class="inline-block w-4 h-4 border-2 border-slate-900 rounded-sm"></span></td>' : '') +
+                        '<td class="' + td + ' text-center text-[11px] font-bold text-slate-500">' + seq + '</td>' +
+                        (showDate ? '<td class="' + td + ' ' + txt + ' font-semibold text-slate-800 whitespace-nowrap">' + escapeHtml(formatDateBR(item.date)) + '</td>' : '') +
+                        (showBank ? '<td class="' + td + ' ' + txt + ' font-bold text-slate-900 whitespace-nowrap">' + escapeHtml(normalizeBankName(item.bankName)) + '</td>' : '') +
+                        '<td class="' + td + ' ' + big + ' font-bold text-slate-900 whitespace-nowrap">' + (item.agency ? escapeHtml(item.agency) : '—') + '</td>' +
+                        '<td class="' + td + ' ' + big + ' font-black text-slate-950 whitespace-nowrap">' + escapeHtml(contaTxt) + '</td>' +
+                        (showVariation ? '<td class="' + td + ' whitespace-nowrap">' + chip + '</td>' : '') +
+                        '<td class="' + td + ' ' + txt + ' font-bold text-slate-900 leading-snug">' + escapeHtml(item.whatsappName) + holder + note + '</td>' +
+                        '<td class="' + td + ' text-right ' + big + ' font-black text-slate-950 whitespace-nowrap">' + escapeHtml(formatCurrencyBRL(item.amount)) + '</td>' +
+                        '</tr>';
+                }
 
-                    return (
-                        '<tr class="border-b border-slate-200">' +
-                        checkCell +
-                        '<td class="' + cellPad + ' align-top text-xs font-bold text-slate-700 whitespace-nowrap">' + escapeHtml(formatDateBR(item.date)) + '</td>' +
-                        bankCell +
-                        '<td class="' + cellPad + ' align-top">' +
-                        '<div class="' + nameClass + ' leading-snug">' + escapeHtml(item.whatsappName) + '</div>' +
-                        '<div class="' + accountClass + ' leading-snug mt-0.5 break-words">' + accountHtml(item) + agencyPart + varInline + '</div>' +
-                        notePart +
-                        '</td>' +
-                        '<td class="' + cellPad + ' align-top text-right ' + valueClass + '">' + escapeHtml(formatCurrencyBRL(item.amount)) + '</td>' +
-                        '</tr>'
-                    );
+                function groupBlock(cls, titleHtml, items, showDate, showBank, extraHtml) {
+                    return '<div class="' + cls + ' mb-5 border border-slate-400">' +
+                        '<div class="bg-slate-200 px-3 py-2 border-b border-slate-400 flex items-center justify-between gap-2">' + titleHtml +
+                        '<span class="text-sm font-black text-slate-950">Subtotal: ' + escapeHtml(formatCurrencyBRL(sumItems(items))) + '</span></div>' +
+                        '<table class="w-full border-collapse text-left">' + theadHtml(showDate, showBank) +
+                        '<tbody>' + items.map(function (it) { return rowHtml(it, showDate, showBank); }).join('') + '</tbody></table>' +
+                        (extraHtml || '') + '</div>';
                 }
 
                 let bodyHtml = '';
@@ -1395,138 +1407,76 @@
                 if (layoutMode === 'bank_date' || layoutMode === 'bank_value_desc') {
                     const groups = {};
                     printableItems.forEach(function (item) {
-                        const b = normalizeBankName(item.bankName);
-                        if (!groups[b]) groups[b] = [];
-                        groups[b].push(item);
+                        const bn = normalizeBankName(item.bankName);
+                        (groups[bn] = groups[bn] || []).push(item);
                     });
-
-                    const sortedBankNames = Object.keys(groups).sort(compareBanksPriority);
-
-                    bodyHtml = sortedBankNames.map(function (bName) {
-                        const bItems = groups[bName].slice();
-                        if (layoutMode === 'bank_value_desc') {
-                            bItems.sort(function (a, b) {
-                                return (Number(b.amount) || 0) - (Number(a.amount) || 0);
-                            });
-                        } else {
-                            bItems.sort(function (a, b) {
-                                if (a.date !== b.date) return a.date.localeCompare(b.date);
-                                return a.whatsappName.localeCompare(b.whatsappName, 'pt-BR');
-                            });
-                        }
-
-                        const bTotal = bItems.reduce(function (s, it) { return s + (Number(it.amount) || 0); }, 0);
-
-                        // Subtotais por data quando houver mais de uma data no banco
+                    bodyHtml = Object.keys(groups).sort(compareBanksPriority).map(function (bName) {
+                        const bItems = groups[bName].slice().sort(function (x, y) {
+                            if (layoutMode === 'bank_value_desc') return (Number(y.amount) || 0) - (Number(x.amount) || 0);
+                            if (x.date !== y.date) return String(x.date).localeCompare(String(y.date));
+                            return String(x.whatsappName).localeCompare(String(y.whatsappName), 'pt-BR');
+                        });
                         const byDate = {};
                         bItems.forEach(function (it) {
-                            const dKey = it.date || 'Sem data';
-                            byDate[dKey] = (byDate[dKey] || 0) + (Number(it.amount) || 0);
+                            const dk = it.date || 'Sem data';
+                            byDate[dk] = (byDate[dk] || 0) + Math.round((Number(it.amount) || 0) * 100);
                         });
                         const dateKeys = Object.keys(byDate).sort();
-                        let dateSubtotalsHtml = '';
-                        if (dateKeys.length > 1) {
-                            dateSubtotalsHtml =
-                                '<div class="px-3 py-1.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-bold text-slate-700">' +
-                                '<span class="uppercase tracking-wider text-slate-500">Por Data:</span>' +
-                                dateKeys.map(function (dk) {
-                                    return '<span>' + escapeHtml(formatDateBR(dk)) + ': <strong class="text-slate-900">' + escapeHtml(formatCurrencyBRL(byDate[dk])) + '</strong></span>';
-                                }).join('') +
-                                '</div>';
-                        }
-
-                        return (
-                            '<div class="bank-group-block mb-6 border border-slate-300 rounded-xl overflow-hidden">' +
-                            '<div class="bg-slate-100 px-3.5 py-2.5 border-b border-slate-300 flex items-center justify-between gap-2">' +
-                            '<h3 class="text-sm sm:text-base font-black text-slate-900 uppercase tracking-wide">' + escapeHtml(bName) + ' <span class="text-xs font-bold text-slate-600 normal-case">(' + bItems.length + ')</span></h3>' +
-                            '<span class="text-sm sm:text-base font-black text-slate-950">Subtotal: ' + escapeHtml(formatCurrencyBRL(bTotal)) + '</span>' +
-                            '</div>' +
-                            '<table class="w-full border-collapse text-left">' +
-                            '<thead>' +
-                            '<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">' +
-                            (showCheckboxes ? '<th class="py-1.5 px-2.5 w-8 text-center">OK</th>' : '') +
-                            '<th class="py-1.5 px-2.5 whitespace-nowrap">Data</th>' +
-                            '<th class="py-1.5 px-2.5">Nome / Conta / Variação</th>' +
-                            '<th class="py-1.5 px-2.5 text-right whitespace-nowrap">Valor</th>' +
-                            '</tr>' +
-                            '</thead>' +
-                            '<tbody>' +
-                            bItems.map(function (it) { return buildRowHtml(it, false); }).join('') +
-                            '</tbody>' +
-                            '</table>' +
-                            dateSubtotalsHtml +
-                            '</div>'
-                        );
+                        const extra = dateKeys.length > 1
+                            ? '<div class="px-3 py-1.5 bg-slate-50 border-t border-slate-300 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-bold text-slate-700"><span class="uppercase tracking-wider text-slate-500">Por data:</span>' +
+                              dateKeys.map(function (dk) { return '<span>' + escapeHtml(formatDateBR(dk)) + ': <strong class="text-slate-900">' + escapeHtml(formatCurrencyBRL(byDate[dk] / 100)) + '</strong></span>'; }).join('') + '</div>'
+                            : '';
+                        const title = '<h3 class="text-sm font-black text-slate-900 uppercase tracking-wide">' + escapeHtml(bName) + ' <span class="text-xs font-bold text-slate-600 normal-case">(' + bItems.length + ')</span></h3>';
+                        return groupBlock('bank-group-block', title, bItems, true, false, extra);
                     }).join('');
                 } else if (layoutMode === 'date_bank') {
                     const dateGroups = {};
                     printableItems.forEach(function (item) {
-                        const dKey = item.date || 'Sem data';
-                        if (!dateGroups[dKey]) dateGroups[dKey] = [];
-                        dateGroups[dKey].push(item);
+                        const dk = item.date || 'Sem data';
+                        (dateGroups[dk] = dateGroups[dk] || []).push(item);
                     });
-
-                    const orderedDates = Object.keys(dateGroups).sort();
-                    bodyHtml = orderedDates.map(function (dKey) {
-                        const sortedItems = dateGroups[dKey].slice().sort(function (a, b) {
-                            return compareBanksPriority(a.bankName, b.bankName);
+                    bodyHtml = Object.keys(dateGroups).sort().map(function (dk) {
+                        const items = dateGroups[dk].slice().sort(function (x, y) {
+                            return compareBanksPriority(x.bankName, y.bankName);
                         });
-                        const dTotal = sortedItems.reduce(function (s, it) { return s + (Number(it.amount) || 0); }, 0);
-
-                        return (
-                            '<div class="date-group-block mb-6 border border-slate-300 rounded-xl overflow-hidden">' +
-                            '<div class="bg-slate-100 px-3.5 py-2.5 border-b border-slate-300 flex items-center justify-between gap-2">' +
-                            '<h3 class="text-sm sm:text-base font-black text-slate-900">Data: ' + escapeHtml(formatDateBR(dKey)) + ' <span class="text-xs font-bold text-slate-600">(' + sortedItems.length + ')</span></h3>' +
-                            '<span class="text-sm sm:text-base font-black text-slate-950">Subtotal: ' + escapeHtml(formatCurrencyBRL(dTotal)) + '</span>' +
-                            '</div>' +
-                            '<table class="w-full border-collapse text-left">' +
-                            '<thead>' +
-                            '<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">' +
-                            (showCheckboxes ? '<th class="py-1.5 px-2.5 w-8 text-center">OK</th>' : '') +
-                            '<th class="py-1.5 px-2.5 whitespace-nowrap">Data</th>' +
-                            '<th class="py-1.5 px-2.5 whitespace-nowrap">Banco</th>' +
-                            '<th class="py-1.5 px-2.5">Nome / Conta / Variação</th>' +
-                            '<th class="py-1.5 px-2.5 text-right whitespace-nowrap">Valor</th>' +
-                            '</tr>' +
-                            '</thead>' +
-                            '<tbody>' +
-                            sortedItems.map(function (it) { return buildRowHtml(it, true); }).join('') +
-                            '</tbody>' +
-                            '</table>' +
-                            '</div>'
-                        );
+                        const title = '<h3 class="text-sm font-black text-slate-900">Data: ' + escapeHtml(formatDateBR(dk)) + ' <span class="text-xs font-bold text-slate-600">(' + items.length + ')</span></h3>';
+                        return groupBlock('date-group-block', title, items, false, true, '');
                     }).join('');
                 } else {
-                    const flatSorted = printableItems.slice().sort(function (a, b) {
-                        if (layoutMode === 'value_desc') {
-                            return (Number(b.amount) || 0) - (Number(a.amount) || 0);
-                        }
-                        if (layoutMode === 'value_asc') {
-                            return (Number(a.amount) || 0) - (Number(b.amount) || 0);
-                        }
-                        return String(a.whatsappName || '').localeCompare(String(b.whatsappName || ''), 'pt-BR');
+                    const flat = printableItems.slice().sort(function (x, y) {
+                        if (layoutMode === 'value_desc') return (Number(y.amount) || 0) - (Number(x.amount) || 0);
+                        if (layoutMode === 'value_asc') return (Number(x.amount) || 0) - (Number(y.amount) || 0);
+                        return String(x.whatsappName || '').localeCompare(String(y.whatsappName || ''), 'pt-BR');
                     });
-
-                    bodyHtml =
-                        '<div class="border border-slate-300 rounded-xl overflow-hidden">' +
-                        '<table class="w-full border-collapse text-left">' +
-                        '<thead>' +
-                        '<tr class="bg-slate-100 border-b border-slate-300 text-[11px] font-extrabold uppercase tracking-wider text-slate-700">' +
-                        (showCheckboxes ? '<th class="py-2 px-2.5 w-8 text-center">OK</th>' : '') +
-                        '<th class="py-2 px-2.5 whitespace-nowrap">Data</th>' +
-                        '<th class="py-2 px-2.5 whitespace-nowrap">Banco</th>' +
-                        '<th class="py-2 px-2.5">Nome / Conta / Variação</th>' +
-                        '<th class="py-2 px-2.5 text-right whitespace-nowrap">Valor</th>' +
-                        '</tr>' +
-                        '</thead>' +
-                        '<tbody>' +
-                        flatSorted.map(function (it) { return buildRowHtml(it, true); }).join('') +
-                        '</tbody>' +
-                        '</table>' +
-                        '</div>';
+                    bodyHtml = '<div class="mb-5 border border-slate-400"><table class="w-full border-collapse text-left">' + theadHtml(true, true) +
+                        '<tbody>' + flat.map(function (it) { return rowHtml(it, true, true); }).join('') + '</tbody></table></div>';
                 }
 
-                folhaA4.innerHTML = headerHtml + bodyHtml;
+                // Resumo por banco + campo de conferência da lotérica
+                const byBank = {};
+                printableItems.forEach(function (it) {
+                    const bn = normalizeBankName(it.bankName);
+                    byBank[bn] = byBank[bn] || { n: 0, cents: 0 };
+                    byBank[bn].n += 1;
+                    byBank[bn].cents += Math.round((Number(it.amount) || 0) * 100);
+                });
+                const LBL = 'text-[10px] font-extrabold uppercase tracking-wider text-slate-600';
+                const summaryHtml =
+                    '<div class="mt-6 grid grid-cols-2 gap-4" style="break-inside: avoid; page-break-inside: avoid;">' +
+                    '<div class="border border-slate-400"><div class="px-3 py-1.5 bg-slate-100 border-b border-slate-400 ' + LBL + '">Resumo por banco</div>' +
+                    '<table class="w-full text-sm"><tbody>' +
+                    Object.keys(byBank).sort(compareBanksPriority).map(function (bn) {
+                        return '<tr class="border-b border-slate-200"><td class="py-1 px-3 font-semibold text-slate-800">' + escapeHtml(bn) + '</td><td class="py-1 px-2 text-center text-xs text-slate-600">' + byBank[bn].n + '</td><td class="py-1 px-3 text-right font-black text-slate-950 whitespace-nowrap">' + escapeHtml(formatCurrencyBRL(byBank[bn].cents / 100)) + '</td></tr>';
+                    }).join('') +
+                    '<tr class="border-t-2 border-slate-800"><td class="py-1.5 px-3 font-black text-slate-950">TOTAL</td><td class="py-1.5 px-2 text-center text-xs font-bold text-slate-700">' + printableItems.length + '</td><td class="py-1.5 px-3 text-right font-black text-slate-950 whitespace-nowrap">' + escapeHtml(formatCurrencyBRL(sumItems(printableItems))) + '</td></tr>' +
+                    '</tbody></table></div>' +
+                    '<div class="border border-slate-400 px-3 py-2 flex flex-col justify-between gap-3">' +
+                    '<div><div class="' + LBL + '">Lotérica / Carimbo</div><div class="h-10 border-b border-slate-600"></div></div>' +
+                    '<div class="flex gap-3"><div class="flex-1"><div class="' + LBL + '">Assinatura</div><div class="h-6 border-b border-slate-600"></div></div>' +
+                    '<div class="w-24"><div class="' + LBL + '">Data</div><div class="h-6 border-b border-slate-600"></div></div></div>' +
+                    '</div></div>';
+
+                folhaA4.innerHTML = headerHtml + bodyHtml + summaryHtml;
             }
 
             // Atualiza barra inferior fixa
